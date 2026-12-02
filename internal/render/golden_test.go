@@ -26,6 +26,7 @@ var (
 func intp(n int) *int       { return &n }
 func strp(s string) *string { return &s }
 func boolp(b bool) *bool    { return &b }
+func int64p(n int64) *int64 { return &n }
 func tp(t time.Time) *time.Time {
 	return &t
 }
@@ -74,7 +75,7 @@ func TestGoldens(t *testing.T) {
 			UntrustedName: "Alpha", UntrustedDescription: "A generated project.",
 			DescriptionBudget: model.Budget{BudgetChars: 20000, TotalChars: 20, ShownChars: 20}}, bd),
 		"group": Group(model.Group{ID: 1001, FullPath: "example-group/sub", WebURL: "https://gitlab.example.com/groups/example-group/sub",
-			ParentID: func() *int64 { n := int64(1000); return &n }(), Visibility: "private", ProjectCreationLevel: "developer",
+			ParentID: int64p(1000), Visibility: "private", ProjectCreationLevel: "developer",
 			DefaultBranchProtection: &model.BranchProtectionDefaults{
 				AllowedToPush:  []model.AccessRule{{Kind: "role", AccessLevel: intp(0), Role: strp("no one")}},
 				AllowedToMerge: []model.AccessRule{{Kind: "role", AccessLevel: intp(40), Role: strp("maintainer")}}, DeveloperCanInitialPush: true},
@@ -185,10 +186,10 @@ func TestGoldens(t *testing.T) {
 			{ID: 1, Name: "main", AllowedToPush: []model.AccessRule{{Kind: "role", AccessLevel: intp(40), Role: strp("maintainer")}},
 				AllowedToMerge:            []model.AccessRule{{Kind: "role", AccessLevel: intp(30), Role: strp("developer")}},
 				AllowedToUnprotect:        []model.AccessRule{{Kind: "role", AccessLevel: intp(40), Role: strp("maintainer")}},
-				CodeOwnerApprovalRequired: boolp(false), Inherited: boolp(false), Version: "v1"},
+				CodeOwnerApprovalRequired: boolp(false), Inherited: boolp(false)},
 			{ID: 2, Name: "release/*", Wildcard: true, AllowedToPush: []model.AccessRule{},
-				AllowedToMerge: []model.AccessRule{{Kind: "user", UserID: func() *int64 { n := int64(7); return &n }()},
-					{Kind: "role", AccessLevel: intp(50)}}, AllowForcePush: true, Inherited: boolp(true), Version: "v2"}},
+				AllowedToMerge: []model.AccessRule{{Kind: "user", UserID: int64p(7)},
+					{Kind: "role", AccessLevel: intp(50)}}, AllowForcePush: true, Inherited: boolp(true)}},
 			Listing: model.Listing{Returned: 2, Complete: true, Total: intp(2)}}, bd),
 		"protected_branches_none": ProtectedBranches(model.ProtectedBranches{Project: alpha, Rules: []model.ProtectedBranch{},
 			Listing: model.Listing{Returned: 0, Complete: true, Total: intp(0)}}, bd),

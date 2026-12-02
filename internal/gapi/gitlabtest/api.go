@@ -54,8 +54,8 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request, rest string) {
 		s.markTodoDone(w, user, seg[1])
 	case get && len(seg) >= 3 && seg[0] == "groups" && seg[2] == "epics":
 		s.serveEpics(w, r, seg[1], seg[3:])
-	case get && len(seg) == 3 && seg[0] == "groups":
-		s.serveGroup(w, r, user, seg[1], seg[2])
+	case get && (len(seg) == 2 || len(seg) == 3) && seg[0] == "groups":
+		s.serveGroup(w, r, user, seg[1], seg[2:])
 	case len(seg) >= 2 && seg[0] == "projects":
 		p, done := s.projectFor(w, r, seg[1], user)
 		if done {
@@ -80,8 +80,6 @@ func (s *Server) serveTopRead(w http.ResponseWriter, r *http.Request, user strin
 			WebURL: u.WebURL, CreatedAt: &epoch}, map[string]any{"email": user + "@example.com", "two_factor_enabled": false}))
 	case match(seg, "projects"):
 		s.listProjects(w, r, user, nil)
-	case match(seg, "groups", "*"):
-		s.getGroup(w, r, user, seg[1])
 	case match(seg, "issues"):
 		s.listIssues(w, r, user, s.visibleProjects(user), "created_by_me")
 	case match(seg, "merge_requests"):
@@ -104,16 +102,10 @@ func match(seg []string, want ...string) bool {
 	return true
 }
 
-// getGroup answers GET /groups/:id as GitLab does for a reader: a group
-// the user may not read is 404, and the projects come along unless
-// with_projects is false. The protection defaults are GitLab's own
-// defaults: Maintainers push and merge.
-func (s *Server) getGroup(w http.ResponseWriter, r *http.Request, user, id string) {
-	g := s.findGroup(id)
-	if g == nil || !s.groupReadable(g.id, user) {
-		message(w, http.StatusNotFound, "404 Group Not Found")
-		return
-	}
+// groupJSON is GET /groups/:id as a reader sees it: the projects come
+// along unless with_projects is false. The protection defaults are
+// GitLab's own: Maintainers push and merge.
+func (s *Server) groupJSON(r *http.Request, user string, g *group) map[string]any {
 	visibility := "public"
 	if g.private {
 		visibility = "private"
@@ -122,26 +114,36 @@ func (s *Server) getGroup(w http.ResponseWriter, r *http.Request, user, id strin
 	if g.parentID != 0 {
 		parent = &g.parentID
 	}
-	body := map[string]any{"id": g.id, "name": g.name, "path": g.path[strings.LastIndex(g.path, "/")+1:], "full_path": g.path,
-		"full_name": g.name, "description": "A generated group.", "visibility": visibility, "web_url": s.URL + "/groups/" + g.path,
-		"parent_id": parent, "project_creation_level": "developer", "subgroup_creation_level": "maintainer",
-		"default_branch": nil, "default_branch_protection": 2, "runners_token": "never-decoded",
-		"default_branch_protection_defaults": map[string]any{"allowed_to_push": []any{map[string]any{"access_level": 40}},
-			"allowed_to_merge": []any{map[string]any{"access_level": 40}}, "allow_force_push": false,
-			"developer_can_initial_push": false}}
+	level := maintainerAccess
+	maintainers := []gitlab.AccessLevel{{AccessLevel: &level}}
+	extra := map[string]any{"full_name": g.name, "subgroup_creation_level": "maintainer", "default_branch_protection": 2,
+		"runners_token": "never-decoded"}
 	if r.URL.Query().Get("with_projects") != "false" {
-		body["projects"] = s.groupProjects(user, g, false)
+		rows := s.groupProjects(user, g, false)
+		projects := make([]map[string]any, 0, len(rows))
+		for _, p := range rows {
+			projects = append(projects, s.projectJSON(p))
+		}
+		extra["projects"] = projects
 	}
-	writeJSON(w, http.StatusOK, body)
+	return withExtra(gitlab.Group{ID: g.id, Name: g.name, Path: g.path[strings.LastIndex(g.path, "/")+1:], FullPath: g.path,
+		Description: "A generated group.", Visibility: visibility, WebURL: s.URL + "/groups/" + g.path, ParentID: parent,
+		ProjectCreationLevel:            "developer",
+		DefaultBranchProtectionDefaults: &gitlab.BranchProtectionDefaults{AllowedToPush: maintainers, AllowedToMerge: maintainers}},
+		extra)
 }
 
-func (s *Server) serveGroup(w http.ResponseWriter, r *http.Request, user, id, what string) {
+func (s *Server) serveGroup(w http.ResponseWriter, r *http.Request, user, id string, rest []string) {
 	g := s.findGroup(id)
-	if g == nil {
+	if g == nil || len(rest) == 0 && !s.groupReadable(g.id, user) {
 		message(w, http.StatusNotFound, "404 Group Not Found")
 		return
 	}
-	switch what {
+	if len(rest) == 0 {
+		writeJSON(w, http.StatusOK, s.groupJSON(r, user, g))
+		return
+	}
+	switch what := rest[0]; what {
 	case "projects":
 		s.listProjects(w, r, user, g)
 	case "issues":

@@ -148,8 +148,8 @@ func TestConfinedRefusesAStepOutside(t *testing.T) {
 	}{
 		{step{tool: "get_project", args: map[string]any{"project": "example-group/other"}}, "not the scratch project"},
 		{step{tool: "get_project", args: map[string]any{"project": 99}}, "not the scratch project"},
-		{step{tool: "get_group", args: map[string]any{"group": s.Namespace}}, "not the run's subgroup"},
-		{step{tool: "get_group", args: map[string]any{"group": int64(98)}}, "not the run's subgroup"},
+		{step{tool: "get_group", args: map[string]any{"group": s.Namespace}}, "the group is the run's subgroup"},
+		{step{tool: "get_group", args: map[string]any{"group": int64(98)}}, "the group is the run's subgroup"},
 		{step{tool: "search_issues", args: map[string]any{"group": "example-group/scratch"}}, "carry the run's word"},
 		{step{tool: "search_issues", args: map[string]any{"group": "example-group", "search": s.Name}}, "carry the run's word"},
 		{step{tool: "search_merge_requests", args: map[string]any{"state": "opened"}}, "instance-wide search must carry"},
@@ -169,7 +169,7 @@ func TestConfinedRefusesAStepOutside(t *testing.T) {
 		{step{tool: "list_everything", args: map[string]any{}}, "no confinement rule"},
 		{step{tool: "create_issue", args: map[string]any{"project": s.PathB, "title": "t"}}, "not the scratch project"},
 		{step{tool: "search_epics", args: map[string]any{"group": s.Namespace, "search": s.Name}}, "the run's subgroup"},
-		{step{tool: "get_epic", args: map[string]any{"group": "example-group", "iid": 1}}, "carry the run's word"},
+		{step{tool: "get_epic", args: map[string]any{"group": "example-group", "iid": 1}}, "the group is the run's subgroup"},
 		{step{tool: "resolve_url", args: map[string]any{"url": s.WebURLB + "/-/issues/1"}}, "not inside"},
 	}
 	for _, tc := range cases {

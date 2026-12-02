@@ -163,8 +163,8 @@ func TestGetGroup(t *testing.T) {
 	dave.ok("get_group", map[string]any{"group": gitlabtest.GroupTop})
 }
 
-// TestListProtectedBranches: each rule with its roles, wildcards marked,
-// and a version that differs between rules.
+// TestListProtectedBranches: each rule with its roles, and wildcards
+// marked.
 func TestListProtectedBranches(t *testing.T) {
 	h := newHarness(t, harnessOptions{})
 	text, out := h.ok("list_protected_branches", map[string]any{"project": gitlabtest.ProjectAlpha})
@@ -175,11 +175,6 @@ func TestListProtectedBranches(t *testing.T) {
 	if get(out, "rules", 0, "allowed_to_push", 0, "kind") != "role" || get(out, "rules", 0, "allowed_to_push", 0, "role") != "maintainer" ||
 		get(out, "rules", 1, "allowed_to_merge", 0, "access_level") != float64(40) {
 		t.Errorf("access = %v", get(out, "rules"))
-	}
-	v0, _ := get(out, "rules", 0, "version").(string)
-	v1, _ := get(out, "rules", 1, "version").(string)
-	if len(v0) != 64 || v0 == v1 {
-		t.Errorf("versions = %q, %q; want two different sha256 hex digests", v0, v1)
 	}
 	if !strings.Contains(text, "- release/* (wildcard): push maintainer and above; merge maintainer and above; force push no") ||
 		!strings.Contains(text, "This server commits to no branch a rule covers") {

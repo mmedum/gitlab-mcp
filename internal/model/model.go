@@ -631,9 +631,6 @@ type ProtectedBranch struct {
 	AllowForcePush            bool         `json:"allow_force_push"`
 	CodeOwnerApprovalRequired *bool        `json:"code_owner_approval_required" jsonschema:"Null where the plan has no code owner approval"`
 	Inherited                 *bool        `json:"inherited" jsonschema:"Whether the rule is set on a group rather than the project; null where GitLab does not say"`
-	// Version is a hash of what a change of the rule can change, since
-	// GitLab keeps no version of a rule.
-	Version string `json:"version" jsonschema:"A hash of the rule as read, the witness a change of it takes"`
 }
 
 // CommitRow is one row of list_commits.

@@ -89,7 +89,7 @@ func listProtectedBranches() definition {
 	return tool[listProtectedBranchesIn, model.ProtectedBranches]{
 		sp: spec{Name: "list_protected_branches", Kind: Read, Description: "List a project's protected-branch rules: " +
 			"each branch name or wildcard such as release/*, who may push, merge and unprotect, whether force push is " +
-			"allowed, whether the rule is set on a group, and a version. It explains who can push to a branch, and why " +
+			"allowed, and whether the rule is set on a group. It explains who can push to a branch, and why " +
 			"create_commit refuses one: this server commits to no protected branch, whatever the levels allow. " +
 			"list_branches says whether one branch is protected. Paged by max (default 20, at most 100) and page_token."},
 		run: func(ctx context.Context, svc *service.Service, in listProtectedBranchesIn) (model.ProtectedBranches, error) {

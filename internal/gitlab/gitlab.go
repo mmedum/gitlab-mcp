@@ -584,19 +584,14 @@ type Group struct {
 // Every key is optional in GitLab's schema
 // (app/validators/json_schemas/default_branch_protection_defaults.json,
 // v19.5.6-ee).
+//
+// An entry is a role or a group: access_level or group_id.
 type BranchProtectionDefaults struct {
-	AllowedToPush             []RoleLevel `json:"allowed_to_push"`
-	AllowedToMerge            []RoleLevel `json:"allowed_to_merge"`
-	AllowForcePush            bool        `json:"allow_force_push"`
-	DeveloperCanInitialPush   bool        `json:"developer_can_initial_push"`
-	CodeOwnerApprovalRequired bool        `json:"code_owner_approval_required"`
-}
-
-// RoleLevel is one entry a group's default branch protection allows: a
-// role (0, 30, 40 or 60) or a group.
-type RoleLevel struct {
-	AccessLevel *int   `json:"access_level"`
-	GroupID     *int64 `json:"group_id"`
+	AllowedToPush             []AccessLevel `json:"allowed_to_push"`
+	AllowedToMerge            []AccessLevel `json:"allowed_to_merge"`
+	AllowForcePush            bool          `json:"allow_force_push"`
+	DeveloperCanInitialPush   bool          `json:"developer_can_initial_push"`
+	CodeOwnerApprovalRequired bool          `json:"code_owner_approval_required"`
 }
 
 // Compare is GET /projects/:id/repository/compare. GitLab returns every

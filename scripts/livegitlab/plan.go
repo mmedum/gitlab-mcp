@@ -1173,14 +1173,8 @@ func confined(st step, s scratch) error {
 				return fmt.Errorf("%s: project %v is not the scratch project", st.tool, v)
 			}
 		case "group":
-			if epicTools[st.tool] && v == s.GroupPath {
-				continue
-			}
-			if st.tool == "get_group" {
-				if v != s.GroupPath && v != s.GroupID {
-					return fmt.Errorf("%s: group %v is not the run's subgroup", st.tool, v)
-				}
-				continue
+			if subgroupTools[st.tool] {
+				continue // subgroupRule checks it
 			}
 			if v != s.Namespace || st.args["search"] != s.Name {
 				return fmt.Errorf("%s: a group search must be the run's namespace and carry the run's word", st.tool)
@@ -1209,8 +1203,9 @@ func confined(st step, s scratch) error {
 	return rule(st, s)
 }
 
-// epicTools read the epics the run seeded in its own subgroup.
-var epicTools = map[string]bool{"search_epics": true, "get_epic": true}
+// subgroupTools read the run's own subgroup: the epics seeded in it, and
+// its settings.
+var subgroupTools = map[string]bool{"search_epics": true, "get_epic": true, "get_group": true}
 
 // secondProjectReads may name the run's second project, which only they
 // and move_issue's target reach: it is there for its dotted, nested path.
@@ -1226,7 +1221,6 @@ type rule func(st step, s scratch) error
 // list against the committed surface.
 var rules = map[string]rule{
 	"get_me":      anything,
-	"get_group":   anything, // its group is checked with every step
 	"resolve_url": anything, // its url is checked with every step
 	// A re-request notifies the reviewer, so only the run's own account
 	// is asked.
@@ -1322,14 +1316,14 @@ func init() {
 		"create_tag", "delete_tag"} {
 		rules[tool] = inProject
 	}
-	for tool := range epicTools {
-		rules[tool] = epicRule
+	for tool := range subgroupTools {
+		rules[tool] = subgroupRule
 	}
 }
 
-// epicRule: the epics read are the run's subgroup's.
-func epicRule(st step, s scratch) error {
-	if st.args["group"] != s.GroupPath {
+// subgroupRule: the group read is the run's subgroup, by path or id.
+func subgroupRule(st step, s scratch) error {
+	if g := st.args["group"]; g != s.GroupPath && g != s.GroupID {
 		return fmt.Errorf("%s: the group is the run's subgroup", st.tool)
 	}
 	return nil

@@ -245,21 +245,11 @@ func (s *Service) GetGroup(ctx context.Context, raw string, offset int) (model.G
 		out.DefaultBranch = &grp.DefaultBranch
 	}
 	if d := grp.DefaultBranchProtectionDefaults; d != nil {
-		out.DefaultBranchProtection = &model.BranchProtectionDefaults{AllowedToPush: roleRules(d.AllowedToPush),
-			AllowedToMerge: roleRules(d.AllowedToMerge), AllowForcePush: d.AllowForcePush,
+		out.DefaultBranchProtection = &model.BranchProtectionDefaults{AllowedToPush: accessRules(d.AllowedToPush),
+			AllowedToMerge: accessRules(d.AllowedToMerge), AllowForcePush: d.AllowForcePush,
 			DeveloperCanInitialPush: d.DeveloperCanInitialPush, CodeOwnerApprovalRequired: d.CodeOwnerApprovalRequired}
 	}
 	return out, nil
-}
-
-// roleRules reads a group's default protection entries, each a role or
-// a group.
-func roleRules(rows []gitlab.RoleLevel) []model.AccessRule {
-	out := make([]model.AccessRule, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, accessRule(gitlab.AccessLevel{AccessLevel: r.AccessLevel, GroupID: r.GroupID}))
-	}
-	return out
 }
 
 // ------------------------------------------------------ issue searches

@@ -3,8 +3,6 @@ package service
 import (
 	"context"
 	"encoding/base64"
-	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -117,25 +115,25 @@ func (s *Service) ListProtectedBranches(ctx context.Context, raw string, opts ga
 }
 
 func protectedBranchRow(r gitlab.ProtectedBranch) model.ProtectedBranch {
-	rules := func(rows []gitlab.AccessLevel) []model.AccessRule {
-		out := make([]model.AccessRule, 0, len(rows))
-		for _, a := range rows {
-			out = append(out, accessRule(a))
-		}
-		return out
-	}
 	return model.ProtectedBranch{ID: r.ID, Name: r.Name, Wildcard: strings.Contains(r.Name, "*"),
-		AllowedToPush: rules(r.PushAccessLevels), AllowedToMerge: rules(r.MergeAccessLevels),
-		AllowedToUnprotect: rules(r.UnprotectAccessLevels), AllowForcePush: r.AllowForcePush,
-		CodeOwnerApprovalRequired: r.CodeOwnerApprovalRequired, Inherited: r.Inherited, Version: protectedBranchVersion(r)}
+		AllowedToPush: accessRules(r.PushAccessLevels), AllowedToMerge: accessRules(r.MergeAccessLevels),
+		AllowedToUnprotect: accessRules(r.UnprotectAccessLevels), AllowForcePush: r.AllowForcePush,
+		CodeOwnerApprovalRequired: r.CodeOwnerApprovalRequired, Inherited: r.Inherited}
 }
 
-// protectionRoles names the roles a protection rule takes, each with
-// the roles above it.
-var protectionRoles = map[int]string{0: "no one", 30: "developer", 40: "maintainer", 60: "admin"}
+// accessRules reads the entries of a protection rule, or of a group's
+// default protection.
+func accessRules(rows []gitlab.AccessLevel) []model.AccessRule {
+	out := make([]model.AccessRule, 0, len(rows))
+	for _, a := range rows {
+		out = append(out, accessRule(a))
+	}
+	return out
+}
 
 // accessRule reads one entry of a protection rule. A role is named only
-// when it is one GitLab allows there; another level keeps its number.
+// at a level GitLab allows there: 0 is no one, and 30, 40 and 60 take
+// the names list_members gives them.
 func accessRule(a gitlab.AccessLevel) model.AccessRule {
 	out := model.AccessRule{UserID: a.UserID, GroupID: a.GroupID, DeployKeyID: a.DeployKeyID}
 	switch {
@@ -148,46 +146,19 @@ func accessRule(a gitlab.AccessLevel) model.AccessRule {
 	default:
 		out.Kind = "role"
 		out.AccessLevel = a.AccessLevel
-		if a.AccessLevel != nil {
-			if name, ok := protectionRoles[*a.AccessLevel]; ok {
-				out.Role = &name
-			}
+		if a.AccessLevel == nil {
+			break
+		}
+		switch level := *a.AccessLevel; level {
+		case 0:
+			name := "no one"
+			out.Role = &name
+		case 30, 40, 60:
+			name := roles[level]
+			out.Role = &name
 		}
 	}
 	return out
-}
-
-// protectedBranchVersion is the witness for a change of a rule: a hash of
-// what a change can change. A rule exposes no timestamp or version, in
-// CE or EE (lib/api/entities/protected_branch.rb and the OpenAPI
-// snapshot, v19.5.6-ee).
-func protectedBranchVersion(r gitlab.ProtectedBranch) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s\x00%t\x00", r.Name, r.AllowForcePush)
-	if r.CodeOwnerApprovalRequired != nil {
-		fmt.Fprintf(&b, "%t", *r.CodeOwnerApprovalRequired)
-	}
-	for _, list := range [][]gitlab.AccessLevel{r.PushAccessLevels, r.MergeAccessLevels, r.UnprotectAccessLevels} {
-		b.WriteString("\x00")
-		for _, a := range list {
-			fmt.Fprintf(&b, "%d:%s:%s:%s:%s;", a.ID, intOr(a.AccessLevel), int64Or(a.UserID), int64Or(a.GroupID), int64Or(a.DeployKeyID))
-		}
-	}
-	return contentHash(b.String())
-}
-
-func intOr(p *int) string {
-	if p == nil {
-		return "-"
-	}
-	return strconv.Itoa(*p)
-}
-
-func int64Or(p *int64) string {
-	if p == nil {
-		return "-"
-	}
-	return strconv.FormatInt(*p, 10)
 }
 
 // ListCommits lists commits reachable from a ref.

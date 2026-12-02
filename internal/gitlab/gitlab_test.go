@@ -89,7 +89,7 @@ var byName = map[string]reflect.Type{
 	"AwardEmoji":           reflect.TypeFor[AwardEmoji](),
 	"MergeRequestReviewer": reflect.TypeFor[MergeRequestReviewer](), "MergeRequestVersion": reflect.TypeFor[MergeRequestVersion](),
 	"ProjectUpload": reflect.TypeFor[ProjectUpload](),
-	"Group":         reflect.TypeFor[Group](), "BranchProtectionDefaults": reflect.TypeFor[BranchProtectionDefaults](), "RoleLevel": reflect.TypeFor[RoleLevel](),
+	"Group":         reflect.TypeFor[Group](), "BranchProtectionDefaults": reflect.TypeFor[BranchProtectionDefaults](),
 	"GraphQLError": reflect.TypeFor[GraphQLError](), "ReviewerRereview": reflect.TypeFor[ReviewerRereview](),
 }
 

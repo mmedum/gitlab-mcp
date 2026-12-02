@@ -1,5 +1,5 @@
 Protected-branch rules of example-group/alpha (project id 2001)
 2 rules shown; the listing is complete (total 2).
-- main: push maintainer and above; merge developer and above; unprotect maintainer and above; force push no; code owner approval no; version v1
-- release/* (wildcard, set on a group): push nobody listed; merge user 7, access level 50; force push yes; version v2
+- main: push maintainer and above; merge developer and above; unprotect maintainer and above; force push no; code owner approval no
+- release/* (wildcard, set on a group): push nobody listed; merge user 7, access level 50; force push yes
 This server commits to no branch a rule covers, whatever the levels allow; code reaches one through a merge request.

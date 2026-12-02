@@ -319,22 +319,28 @@ func accessRules(rules []model.AccessRule) string {
 		return "nobody listed"
 	}
 	parts := make([]string, 0, len(rules))
+	id := func(p *int64) int64 {
+		if p == nil {
+			return 0
+		}
+		return *p
+	}
 	for _, r := range rules {
 		switch {
+		case r.Kind == "user":
+			parts = append(parts, fmt.Sprintf("user %d", id(r.UserID)))
+		case r.Kind == "group":
+			parts = append(parts, fmt.Sprintf("group %d", id(r.GroupID)))
+		case r.Kind == "deploy_key":
+			parts = append(parts, fmt.Sprintf("deploy key %d", id(r.DeployKeyID)))
 		case r.Role != nil && *r.Role == "no one":
 			parts = append(parts, "no one")
 		case r.Role != nil:
 			parts = append(parts, Ident(*r.Role)+" and above")
 		case r.AccessLevel != nil:
 			parts = append(parts, fmt.Sprintf("access level %d", *r.AccessLevel))
-		case r.UserID != nil:
-			parts = append(parts, fmt.Sprintf("user %d", *r.UserID))
-		case r.GroupID != nil:
-			parts = append(parts, fmt.Sprintf("group %d", *r.GroupID))
-		case r.DeployKeyID != nil:
-			parts = append(parts, fmt.Sprintf("deploy key %d", *r.DeployKeyID))
 		default:
-			parts = append(parts, Ident(r.Kind))
+			parts = append(parts, "a role GitLab did not name")
 		}
 	}
 	return strings.Join(parts, ", ")
@@ -866,11 +872,13 @@ func ProtectedBranches(l model.ProtectedBranches, _ Boundary) string {
 	for _, r := range l.Rules {
 		fmt.Fprintf(&b, "\n- %s", Ident(r.Name))
 		var flags []string
-		if r.Wildcard {
-			flags = append(flags, "wildcard")
-		}
-		if r.Inherited != nil && *r.Inherited {
-			flags = append(flags, "set on a group")
+		for _, f := range []struct {
+			on   bool
+			name string
+		}{{r.Wildcard, "wildcard"}, {r.Inherited != nil && *r.Inherited, "set on a group"}} {
+			if f.on {
+				flags = append(flags, f.name)
+			}
 		}
 		if len(flags) > 0 {
 			fmt.Fprintf(&b, " (%s)", strings.Join(flags, ", "))
@@ -883,7 +891,6 @@ func ProtectedBranches(l model.ProtectedBranches, _ Boundary) string {
 		if r.CodeOwnerApprovalRequired != nil {
 			fmt.Fprintf(&b, "; code owner approval %s", yesNo(*r.CodeOwnerApprovalRequired))
 		}
-		fmt.Fprintf(&b, "; version %s", Ident(r.Version))
 	}
 	if len(l.Rules) > 0 {
 		b.WriteString("\nThis server commits to no branch a rule covers, whatever the levels allow; code reaches one through a merge request.")
