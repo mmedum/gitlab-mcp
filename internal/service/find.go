@@ -218,6 +218,50 @@ func (s *Service) GetProject(ctx context.Context, raw string, offset int) (model
 	}, nil
 }
 
+// GetGroup reads one group: its visibility, which bounds a new project's,
+// and the defaults it gives new projects.
+func (s *Service) GetGroup(ctx context.Context, raw string, offset int) (model.Group, error) {
+	c, err := s.api()
+	if err != nil {
+		return model.Group{}, err
+	}
+	g, err := gapi.ParseGroup(raw)
+	if err != nil {
+		return model.Group{}, err
+	}
+	grp, err := c.GetGroup(ctx, g)
+	if err != nil {
+		return model.Group{}, err
+	}
+	name, _ := render.Line(grp.Name, render.TitleChars)
+	desc, budget, err := s.description(grp.Description, offset)
+	if err != nil {
+		return model.Group{}, err
+	}
+	out := model.Group{ID: grp.ID, FullPath: grp.FullPath, WebURL: grp.WebURL, ParentID: grp.ParentID,
+		Visibility: grp.Visibility, ProjectCreationLevel: grp.ProjectCreationLevel, UntrustedName: name,
+		UntrustedDescription: desc, DescriptionBudget: budget}
+	if grp.DefaultBranch != "" {
+		out.DefaultBranch = &grp.DefaultBranch
+	}
+	if d := grp.DefaultBranchProtectionDefaults; d != nil {
+		out.DefaultBranchProtection = &model.BranchProtectionDefaults{AllowedToPush: roleRules(d.AllowedToPush),
+			AllowedToMerge: roleRules(d.AllowedToMerge), AllowForcePush: d.AllowForcePush,
+			DeveloperCanInitialPush: d.DeveloperCanInitialPush, CodeOwnerApprovalRequired: d.CodeOwnerApprovalRequired}
+	}
+	return out, nil
+}
+
+// roleRules reads a group's default protection entries, each a role or
+// a group.
+func roleRules(rows []gitlab.RoleLevel) []model.AccessRule {
+	out := make([]model.AccessRule, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, accessRule(gitlab.AccessLevel{AccessLevel: r.AccessLevel, GroupID: r.GroupID}))
+	}
+	return out
+}
+
 // ------------------------------------------------------ issue searches
 
 // ItemSearch is search_issues' and search_merge_requests' query. At

@@ -82,6 +82,7 @@ Non-goals:
 | `resolve_url` | Turn a GitLab web URL into the arguments another tool takes, and name that tool |
 | `search_projects` | Find projects by name, or within a group |
 | `get_project` | One project: default branch, visibility, what it has turned on |
+| `get_group` | One group: its visibility, which bounds a new project's, and the defaults it gives new projects |
 | `list_members` | Who has access to a project, and with which role |
 | `find_users` | Accounts by exact username or by name |
 | `search_issues` | Find issues across gitlab.com, a group or a project |
@@ -117,6 +118,7 @@ Non-goals:
 | `get_file` | A file at a ref, bounded |
 | `list_tree` | A directory listing at a ref |
 | `list_branches` | A project's branches |
+| `list_protected_branches` | A project's protected-branch rules: who may push, merge and unprotect, and force push |
 | `list_commits` | Commits on a ref or a path |
 | `get_commit` | One commit and its diff, bounded, and the merge requests that contain it |
 | `compare_refs` | The commits and diffs between two refs, bounded |

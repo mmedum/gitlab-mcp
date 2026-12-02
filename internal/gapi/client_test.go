@@ -385,6 +385,23 @@ func TestDriftIsWalkedOnlyAtDebugAndOncePerType(t *testing.T) {
 	}
 }
 
+func TestGetGroupLeavesOutItsProjects(t *testing.T) {
+	f := newFixture(t, gitlabtest.Options{})
+	ctx := context.Background()
+	g, err := f.client.GetGroup(ctx, mustGroup(t, gitlabtest.GroupSub))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.FullPath != gitlabtest.GroupSub || g.ParentID == nil || g.ProjectCreationLevel != "developer" ||
+		g.DefaultBranchProtectionDefaults == nil || len(g.DefaultBranchProtectionDefaults.AllowedToPush) != 1 {
+		t.Errorf("group = %+v", g)
+	}
+	reqs := f.srv.Requests()
+	if last := reqs[len(reqs)-1]; last.EscapedPath != "/api/v4/groups/example-group%2Fsub" || last.RawQuery != "with_projects=false" {
+		t.Errorf("request = %s ? %s, want the path escaped and with_projects=false", last.EscapedPath, last.RawQuery)
+	}
+}
+
 func TestGetFileEscapesPathAndRef(t *testing.T) {
 	f := newFixture(t, gitlabtest.Options{})
 	ctx := context.Background()

@@ -80,6 +80,8 @@ func (s *Server) serveTopRead(w http.ResponseWriter, r *http.Request, user strin
 			WebURL: u.WebURL, CreatedAt: &epoch}, map[string]any{"email": user + "@example.com", "two_factor_enabled": false}))
 	case match(seg, "projects"):
 		s.listProjects(w, r, user, nil)
+	case match(seg, "groups", "*"):
+		s.getGroup(w, r, user, seg[1])
 	case match(seg, "issues"):
 		s.listIssues(w, r, user, s.visibleProjects(user), "created_by_me")
 	case match(seg, "merge_requests"):
@@ -100,6 +102,37 @@ func match(seg []string, want ...string) bool {
 		}
 	}
 	return true
+}
+
+// getGroup answers GET /groups/:id as GitLab does for a reader: a group
+// the user may not read is 404, and the projects come along unless
+// with_projects is false. The protection defaults are GitLab's own
+// defaults: Maintainers push and merge.
+func (s *Server) getGroup(w http.ResponseWriter, r *http.Request, user, id string) {
+	g := s.findGroup(id)
+	if g == nil || !s.groupReadable(g.id, user) {
+		message(w, http.StatusNotFound, "404 Group Not Found")
+		return
+	}
+	visibility := "public"
+	if g.private {
+		visibility = "private"
+	}
+	var parent *int64
+	if g.parentID != 0 {
+		parent = &g.parentID
+	}
+	body := map[string]any{"id": g.id, "name": g.name, "path": g.path[strings.LastIndex(g.path, "/")+1:], "full_path": g.path,
+		"full_name": g.name, "description": "A generated group.", "visibility": visibility, "web_url": s.URL + "/groups/" + g.path,
+		"parent_id": parent, "project_creation_level": "developer", "subgroup_creation_level": "maintainer",
+		"default_branch": nil, "default_branch_protection": 2, "runners_token": "never-decoded",
+		"default_branch_protection_defaults": map[string]any{"allowed_to_push": []any{map[string]any{"access_level": 40}},
+			"allowed_to_merge": []any{map[string]any{"access_level": 40}}, "allow_force_push": false,
+			"developer_can_initial_push": false}}
+	if r.URL.Query().Get("with_projects") != "false" {
+		body["projects"] = s.groupProjects(user, g, false)
+	}
+	writeJSON(w, http.StatusOK, body)
 }
 
 func (s *Server) serveGroup(w http.ResponseWriter, r *http.Request, user, id, what string) {

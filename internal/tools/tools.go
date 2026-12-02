@@ -16,14 +16,14 @@ import (
 func definitions() []definition {
 	return []definition{
 		getMe(), resolveURL(),
-		searchProjects(), getProject(), listMembers(), findUsers(),
+		searchProjects(), getProject(), getGroup(), listMembers(), findUsers(),
 		searchIssues(), getIssue(), createIssue(), updateIssue(), listDiscussions(), listItemEvents(), addComment(), updateComment(),
 		resolveDiscussion(), linkIssues(), unlinkIssues(), linkMergeRequests(), unlinkMergeRequests(),
 		searchMergeRequests(), getMergeRequest(), listMRFiles(), getMRDiff(), listMRCommits(), listMRVersions(),
 		compareMRVersions(),
 		createMergeRequest(), updateMergeRequest(), trackTime(), addReviewComment(), listReviewComments(), deleteReviewComment(),
 		updateReviewComment(), publishReviewComment(), submitReview(), rerequestReview(),
-		getFile(), listTree(), listBranches(), listCommits(), getCommit(), compareRefs(), listTags(), createBranch(), createCommit(),
+		getFile(), listTree(), listBranches(), listProtectedBranches(), listCommits(), getCommit(), compareRefs(), listTags(), createBranch(), createCommit(),
 		getBlame(), cherryPickCommit(), revertCommit(),
 		listPipelines(), getPipeline(), listJobs(), getJobLog(), getTestReport(), lintCI(), listJobArtifacts(), getJobArtifact(),
 		listLabels(), listMilestones(), listBoards(), search(), listTodos(), markTodosDone(), addTodo(), subscribe(), react(),
