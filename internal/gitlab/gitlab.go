@@ -573,7 +573,9 @@ type Group struct {
 	// when the group sets none.
 	DefaultBranch string `json:"default_branch"`
 	// DefaultBranchProtectionDefaults is the protection a new project's
-	// default branch gets. GitLab exposes it, with visibility and
+	// default branch gets: the group's own setting, or the instance's when
+	// the group has none (Namespace#default_branch_protection_settings in
+	// app/models/namespace.rb at v19.5.6-ee). GitLab exposes it, with visibility and
 	// project_creation_level, to anyone who may read the group: no
 	// condition guards them in lib/api/entities/group.rb (v19.5.6-ee).
 	// https://docs.gitlab.com/api/groups/

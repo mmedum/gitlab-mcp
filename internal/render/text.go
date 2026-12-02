@@ -288,17 +288,22 @@ func Project(p model.Project, bd Boundary) string {
 // Group renders get_group.
 func Group(g model.Group, bd Boundary) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Group %s (id %d)\n", Ident(g.FullPath), g.ID)
+	fmt.Fprintf(&b, "Group %s (id %d)", Ident(g.FullPath), g.ID)
+	if g.ParentID != nil {
+		fmt.Fprintf(&b, ", in the group with id %d\n", *g.ParentID)
+	} else {
+		b.WriteString(", a top-level group\n")
+	}
 	fmt.Fprintf(&b, "%s, %s. A new project here is at most %s: GitLab lowers a wider visibility to it without an error.\n",
 		Ident(g.WebURL), Ident(g.Visibility), Ident(g.Visibility))
-	fmt.Fprintf(&b, "Who may create projects: %s. ", Ident(g.ProjectCreationLevel))
+	fmt.Fprintf(&b, "Who may create projects: %s. ", orNone(Ident(g.ProjectCreationLevel)))
 	if g.DefaultBranch != nil {
 		fmt.Fprintf(&b, "A new project's first branch: %s.\n", Ident(*g.DefaultBranch))
 	} else {
 		b.WriteString("The group sets no name for a new project's first branch.\n")
 	}
 	if d := g.DefaultBranchProtection; d != nil {
-		fmt.Fprintf(&b, "A new project's default branch is protected: push %s; merge %s; force push %s; "+
+		fmt.Fprintf(&b, "A new project's default branch gets: push %s; merge %s; force push %s; "+
 			"a developer may push the first commit %s; code owner approval %s.\n",
 			accessRules(d.AllowedToPush), accessRules(d.AllowedToMerge), yesNo(d.AllowForcePush), yesNo(d.DeveloperCanInitialPush),
 			yesNo(d.CodeOwnerApprovalRequired))
@@ -307,7 +312,7 @@ func Group(g model.Group, bd Boundary) string {
 	}
 	b.WriteString(bd.Notice() + "\n")
 	fmt.Fprintf(&b, "Name: %s\n", bd.Inline(g.UntrustedName))
-	o := Origin{Kind: "group_description"}
+	o := Origin{Kind: "group_description", Project: g.FullPath}
 	b.WriteString(bd.Block(o, g.UntrustedDescription) + "\n")
 	b.WriteString(budgetLine("Description", g.DescriptionBudget))
 	return b.String()

@@ -220,7 +220,11 @@ type Group struct {
 	FullPath string `json:"full_path"`
 	WebURL   string `json:"web_url"`
 	ParentID *int64 `json:"parent_id" jsonschema:"The parent group's id; null for a top-level group"`
-	// Visibility also bounds the projects in the group.
+	// Visibility also bounds the projects in the group: Projects::CreateService
+	// lowers a wider visibility to the namespace's without an error
+	// (app/services/projects/create_service.rb at v19.5.6-ee). No live step
+	// creates a project, so none checks it.
+	// https://gitlab.com/gitlab-org/gitlab/-/blob/v19.5.6-ee/app/services/projects/create_service.rb
 	Visibility string `json:"visibility" jsonschema:"private, internal or public. A new project in the group is at most this visible: GitLab lowers a wider visibility to it on create, without an error"`
 	// ProjectCreationLevel is GitLab's own word.
 	ProjectCreationLevel string  `json:"project_creation_level" jsonschema:"Who may create projects in the group: noone, owner, maintainer, developer or administrator"`
