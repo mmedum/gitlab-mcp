@@ -1157,6 +1157,10 @@ func linksMovesAndTags(s scratch) []step {
 func guardRule(s scratch) string   { return "guard-" + s.Name[len(s.Name)-6:] + "/*" }
 func guardBranch(s scratch) string { return "guard-" + s.Name[len(s.Name)-6:] + "/one" }
 
+// levelsRule names the rule askRuleLevels makes, on a branch nobody
+// creates.
+func levelsRule(s scratch) string { return "levels-" + s.Name[len(s.Name)-6:] }
+
 func itoa(n int64) string { return fmt.Sprint(n) }
 
 // confined refuses a step that could read outside the scratch project:

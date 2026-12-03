@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -43,7 +44,7 @@ func TestOnlySpikePicksOneSpike(t *testing.T) {
 	if got := spikesFor("E"); len(got) != 0 {
 		t.Errorf("-only-spike E asks %d spike(s), want none", len(got))
 	}
-	if aloneValues() != "job-log-size, merge-status, quick-actions, mcp-scope" {
+	if aloneValues() != "job-log-size, rule-levels, merge-status, quick-actions, mcp-scope, jpeg-metadata" {
 		t.Errorf("-only-spike takes %q", aloneValues())
 	}
 }
@@ -61,11 +62,30 @@ func TestAFullRunAsksTheEveryRunSpikes(t *testing.T) {
 		"where a job log's size shows without reading it",
 		"whether diffpos positions land on GitLab's lines",
 		"whether a wildcard rule sets a branch's protected flag",
+		"how a protected-branch rule's levels change",
 		"how soon a read finds what a create made",
 		"what starts GitLab's merge status check",
 		"how a comment delete holds If-Unmodified-Since",
+		"whether GitLab removes a JPEG's metadata",
 	}
 	if !slices.Equal(names, want) {
 		t.Errorf("a full run asks %q, want %q", names, want)
+	}
+}
+
+// A rule's levels print a role's level and only the kind of any other
+// entry, and replacing them destroys every entry by its id.
+func TestRuleLevelsPrintAndReplace(t *testing.T) {
+	user, group := int64(7), int64(8)
+	l := ruleLevels{
+		Push:  []levelEntry{{ID: 1, AccessLevel: 40}, {ID: 2, UserID: &user}},
+		Merge: []levelEntry{{ID: 3, AccessLevel: 0}, {ID: 4, GroupID: &group}},
+	}
+	if got, want := l.levels(), "push [40 user] merge [0 group]"; got != want {
+		t.Errorf("levels() = %q, want %q", got, want)
+	}
+	got := fmt.Sprint(replace(l.Push, 0))
+	if want := "[map[_destroy:true id:1] map[_destroy:true id:2] map[access_level:0]]"; got != want {
+		t.Errorf("replace = %s, want %s", got, want)
 	}
 }
