@@ -29,6 +29,7 @@ func definitions() []definition {
 		listLabels(), listMilestones(), listBoards(), search(), listTodos(), markTodosDone(), addTodo(), subscribe(), react(),
 		uploadFile(),
 		mergeMergeRequest(), cancelAutoMerge(), approveMergeRequest(), unapproveMergeRequest(), applySuggestions(), rebaseMergeRequest(), moveIssue(),
+		updateProtectedBranch(),
 		runPipeline(), runMergeRequestPipeline(), retryPipeline(), retryJob(), playJob(), cancelPipeline(),
 		deleteBranch(), deleteComment(), makeIssuePublic(),
 		listWikiPages(), getWikiPage(), saveWikiPage(), deleteWikiPage(),

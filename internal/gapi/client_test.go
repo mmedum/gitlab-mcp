@@ -671,6 +671,11 @@ func TestServerErrorsRetriedForGetNeverForCreate(t *testing.T) {
 			gitlabtest.Fault{Path: "/projects/2001", Method: "PUT", Status: 500, Times: 4, Body: "{}"}, ClassUnavailable, 1},
 		{"PUT whose 500 is final repeats a 502", Call{Method: "PUT", Path: "projects/{}", Args: []string{"2001"}, ServerErrorFinal: "test", Name: "update"},
 			gitlabtest.Fault{Path: "/projects/2001", Method: "PUT", Status: 502, Times: 1, Body: "{}"}, ClassUnsupported, 2},
+		{"PATCH is ambiguous", Call{Method: "PATCH", Path: "projects/{}/protected_branches/{}", Args: []string{"2001", "main"}, Body: ProtectedBranchUpdate{}, Name: "update_protected_branch"},
+			gitlabtest.Fault{Path: "/projects/2001/protected_branches/main", Method: "PATCH", Status: 502, Times: 1, Body: "{}"}, ClassAmbiguousOutcome, 1},
+		{"declared repeatable PATCH recovers", Call{Method: "PATCH", Path: "projects/{}/protected_branches/{}", Args: []string{"2001", "main"},
+			Repeatable: "test", Body: ProtectedBranchUpdate{}, Name: "update_protected_branch"},
+			gitlabtest.Fault{Path: "/projects/2001/protected_branches/main", Method: "PATCH", Status: 502, Times: 1, Body: "{}"}, "", 2},
 		{"PUT sent once is ambiguous", Call{Method: "PUT", Path: "projects/{}", Args: []string{"2001"}, Once: "test", Name: "update"},
 			gitlabtest.Fault{Path: "/projects/2001", Method: "PUT", Status: 502, Times: 1, Body: "{}"}, ClassAmbiguousOutcome, 1},
 	}

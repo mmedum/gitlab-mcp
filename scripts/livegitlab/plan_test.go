@@ -230,13 +230,16 @@ func TestTheRecorderWritesWhatWasSent(t *testing.T) {
 
 func TestSavedValuesFillLaterSteps(t *testing.T) {
 	saved := map[string]any{}
-	save(map[string]string{"iid": "iid", "first": "todos.0.id", "none": "todos.9.id", "deep": "a.b"},
-		json.RawMessage(`{"iid": 7, "todos": [{"id": 95001}], "a": {"b": "x"}}`), saved)
-	if saved["iid"] != float64(7) || saved["first"] != float64(95001) || saved["deep"] != "x" {
+	save(map[string]string{"iid": "iid", "first": "todos.0.id", "none": "todos.9.id", "deep": "a.b", "picked": "rules.name=b/*.version",
+		"unpicked": "rules.name=c.version"},
+		json.RawMessage(`{"iid": 7, "todos": [{"id": 95001}], "a": {"b": "x"}, "rules": [{"name": "a", "version": "v1"}, {"name": "b/*", "version": "v2"}]}`), saved)
+	if saved["iid"] != float64(7) || saved["first"] != float64(95001) || saved["deep"] != "x" || saved["picked"] != "v2" {
 		t.Errorf("saved = %v", saved)
 	}
-	if _, ok := saved["none"]; ok {
-		t.Error("a path past the end was saved")
+	for _, key := range []string{"none", "unpicked"} {
+		if _, ok := saved[key]; ok {
+			t.Errorf("%s was saved: %v", key, saved[key])
+		}
 	}
 	args, missing := fill(map[string]any{"iid": "{{iid}}", "ids": []any{"{{first}}"}, "nested": map[string]any{"x": "{{deep}}"},
 		"plain": "text"}, saved)

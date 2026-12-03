@@ -758,6 +758,27 @@ func shipDestructiveAndToolsets(s scratch) []step {
 			"confirm": true, "dry_run": true}},
 		{name: "a confidential issue is made public", tool: "make_issue_public", args: map[string]any{"project": p, "iid": "{{secret_issue}}", "updated_at": "{{secret_at}}",
 			"confirm": true}},
+		// The run's wildcard rule, made by the protected-flag spike with
+		// push and merge at maintainers, changes levels and stays protected.
+		{name: "the run's wildcard rule is read for its version", tool: "list_protected_branches", args: map[string]any{"project": p, "max": 100},
+			save: map[string]string{"rule_version": "rules.name=" + guardRule(s) + ".version"}},
+		{name: "a protected-branch level other than 0 or 40 is refused", tool: "update_protected_branch", args: map[string]any{"project": p,
+			"name": guardRule(s), "version": "{{rule_version}}", "push_access_level": 30}, expectError: true},
+		{name: "a protected-branch change with a stale version is refused", tool: "update_protected_branch", args: map[string]any{"project": p,
+			"name": guardRule(s), "version": strings.Repeat("0", 64), "push_access_level": 0}, expectError: true},
+		{name: "a protected-branch change is previewed", tool: "update_protected_branch", args: map[string]any{"project": p,
+			"name": guardRule(s), "version": "{{rule_version}}", "push_access_level": 0, "dry_run": true}},
+		{name: "a protected branch's push level is set to no one", tool: "update_protected_branch", args: map[string]any{"project": p,
+			"name": guardRule(s), "version": "{{rule_version}}", "push_access_level": 0}, save: map[string]string{"rule_version2": "rule.version"}},
+		{name: "a protected branch's push and merge levels change in one call", tool: "update_protected_branch", args: map[string]any{"project": p,
+			"name": guardRule(s), "version": "{{rule_version2}}", "push_access_level": 40, "merge_access_level": 0},
+			save: map[string]string{"rule_version3": "rule.version"}},
+		{name: "a protected-branch change with the version it replaced is refused", tool: "update_protected_branch", args: map[string]any{"project": p,
+			"name": guardRule(s), "version": "{{rule_version2}}", "merge_access_level": 40}, expectError: true},
+		{name: "a protected branch already at the levels asked for is not changed", tool: "update_protected_branch", args: map[string]any{"project": p,
+			"name": guardRule(s), "version": "{{rule_version3}}", "push_access_level": 40, "merge_access_level": 0}},
+		{name: "a commit to a branch whose rule changed levels is refused", tool: "create_commit", args: map[string]any{"project": p, "branch": guardBranch(s),
+			"message": "Refused", "actions": []any{map[string]any{"action": "create", "file_path": "refused.txt", "content": "x\n"}}}, expectError: true},
 		// A merge request to approve and merge.
 		{name: "a branch to merge is created", tool: "create_branch", args: map[string]any{"project": p, "branch": branch, "ref": s.Default}},
 		{name: "a change to merge is committed", tool: "create_commit", args: map[string]any{"project": p, "branch": branch, "message": "A change to merge",
@@ -1317,7 +1338,7 @@ func init() {
 		"list_snippets", "get_snippet", "create_snippet", "update_snippet", "delete_snippet", "list_events",
 		"get_blame", "list_job_artifacts", "get_job_artifact", "cherry_pick_commit", "revert_commit", "rebase_merge_request",
 		"create_label", "update_label", "delete_label", "create_milestone", "update_milestone", "delete_milestone",
-		"create_tag", "delete_tag"} {
+		"create_tag", "delete_tag", "update_protected_branch"} {
 		rules[tool] = inProject
 	}
 	for tool := range subgroupTools {
@@ -1425,7 +1446,8 @@ func save(paths map[string]string, structured json.RawMessage, saved map[string]
 }
 
 // valueAt is the value at a dotted path in a result, false when there is
-// none.
+// none. A segment field=value picks the first entry of a list whose field
+// prints as that value.
 func valueAt(structured json.RawMessage, path string) (any, bool) {
 	var v any
 	if json.Unmarshal(structured, &v) != nil {
@@ -1436,10 +1458,15 @@ func valueAt(structured json.RawMessage, path string) (any, bool) {
 		case map[string]any:
 			v = x[seg]
 		case []any:
-			if i, err := strconv.Atoi(seg); err == nil && i < len(x) {
+			i := -1
+			if field, want, pick := strings.Cut(seg, "="); pick {
+				i = slices.IndexFunc(x, func(e any) bool { m, ok := e.(map[string]any); return ok && fmt.Sprint(m[field]) == want })
+			} else if n, err := strconv.Atoi(seg); err == nil {
+				i = n
+			}
+			v = nil
+			if i >= 0 && i < len(x) {
 				v = x[i]
-			} else {
-				v = nil
 			}
 		default:
 			v = nil

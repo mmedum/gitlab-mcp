@@ -635,6 +635,9 @@ type ProtectedBranch struct {
 	AllowForcePush            bool         `json:"allow_force_push"`
 	CodeOwnerApprovalRequired *bool        `json:"code_owner_approval_required" jsonschema:"Null where the plan has no code owner approval"`
 	Inherited                 *bool        `json:"inherited" jsonschema:"Whether the rule is set on a group rather than the project; null where GitLab does not say"`
+	// Version is a hash of the rule as read, since GitLab keeps no
+	// version of a rule.
+	Version string `json:"version" jsonschema:"A hash of the rule as read: update_protected_branch takes it, and refuses [stale] if the rule changed since"`
 }
 
 // CommitRow is one row of list_commits.
@@ -2063,6 +2066,15 @@ type LabelWrite struct {
 	Write
 	Label   Label    `json:"label" jsonschema:"The label as GitLab reported it after the write, or before a delete"`
 	Changed []string `json:"changed" jsonschema:"The fields whose value differs after an update"`
+}
+
+// ProtectedBranchWrite is update_protected_branch's result.
+type ProtectedBranchWrite struct {
+	Outcome string `json:"outcome" jsonschema:"updated, unchanged or dry_run"`
+	Write
+	Before  ProtectedBranch `json:"before" jsonschema:"The rule as read before the change"`
+	Rule    ProtectedBranch `json:"rule" jsonschema:"The rule as GitLab reported it after the change; its version is the witness the next change takes"`
+	Changed []string        `json:"changed" jsonschema:"allowed_to_push and allowed_to_merge, for each whose entries differ after the change"`
 }
 
 // MilestoneWrite is create_milestone's, update_milestone's and

@@ -400,3 +400,161 @@ func (s *Service) todosOutside(ctx context.Context, ids []int64) (map[int64]stri
 	}
 	return out, nil
 }
+
+// ------------------------------------------------------ protected branches
+
+// ProtectedBranchRequest is update_protected_branch's request. A nil
+// level leaves that list as it is.
+type ProtectedBranchRequest struct {
+	Project string
+	Name    string
+	Version string
+	Push    *int
+	Merge   *int
+}
+
+// UpdateProtectedBranch sets who may push to and merge into the branches
+// a rule covers, to no one (0) or maintainers (40) only (D-106). It never
+// unprotects a branch or allows a force push, so the rule still covers
+// the same branches and this server still commits to none of them.
+func (s *Service) UpdateProtectedBranch(ctx context.Context, in ProtectedBranchRequest) (model.ProtectedBranchWrite, error) {
+	switch {
+	case strings.TrimSpace(in.Name) == "":
+		return model.ProtectedBranchWrite{}, gapi.Errf(gapi.ClassInvalid, "name is empty: the rule's name as list_protected_branches returned it")
+	case strings.TrimSpace(in.Version) == "":
+		return model.ProtectedBranchWrite{}, gapi.Errf(gapi.ClassInvalid, "version is required: the rule's version as list_protected_branches returned it")
+	case in.Push == nil && in.Merge == nil:
+		return model.ProtectedBranchWrite{}, gapi.Errf(gapi.ClassInvalid, "give push_access_level, merge_access_level or both")
+	}
+	for _, l := range []struct {
+		name  string
+		level *int
+	}{{"push_access_level", in.Push}, {"merge_access_level", in.Merge}} {
+		if l.level != nil && *l.level != 0 && *l.level != 40 {
+			return model.ProtectedBranchWrite{}, gapi.Errf(gapi.ClassInvalid, "%s is %d; this server sets 0 (no one) or 40 "+
+				"(maintainers) only", l.name, *l.level)
+		}
+	}
+	t, err := s.writeTarget(ctx, in.Project)
+	if err != nil {
+		return model.ProtectedBranchWrite{}, err
+	}
+	before, err := s.client.GetProtectedBranch(ctx, t.p, in.Name)
+	if err != nil {
+		return model.ProtectedBranchWrite{}, s.groupRule(ctx, t, in.Name, err)
+	}
+	row := protectedBranchRow(*before)
+	if !strings.EqualFold(strings.TrimSpace(in.Version), row.Version) {
+		return model.ProtectedBranchWrite{}, gapi.Errf(gapi.ClassStale, "the rule changed since it was read: its version is now %s. "+
+			"Read it again with list_protected_branches, check the change still makes sense, and pass the new version", row.Version)
+	}
+	var body gapi.ProtectedBranchUpdate
+	if body.AllowedToPush, err = levelChanges("push", before.PushAccessLevels, in.Push); err != nil {
+		return model.ProtectedBranchWrite{}, err
+	}
+	if body.AllowedToMerge, err = levelChanges("merge", before.MergeAccessLevels, in.Merge); err != nil {
+		return model.ProtectedBranchWrite{}, err
+	}
+	out := model.ProtectedBranchWrite{Outcome: "updated", Write: model.Write{Target: t.ref}, Before: row, Rule: row, Changed: []string{}}
+	fields := fieldsOf(body)
+	switch {
+	case len(fields) == 0:
+		out.Outcome, out.Notes = "unchanged", []string{"The rule already has those levels; nothing was sent."}
+		return out, nil
+	case gapi.IsDryRun(ctx):
+		out.Outcome, out.DryRun, out.WouldSend = "dry_run", true, preview("PATCH", "change the protected-branch rule", fields)
+		return out, nil
+	}
+	after, err := s.client.UpdateProtectedBranch(ctx, t.p, before.Name, body)
+	if err != nil {
+		return model.ProtectedBranchWrite{}, s.settleLevels(ctx, t, err, before.Name, row.Version, in)
+	}
+	out.Rule = protectedBranchRow(*after)
+	out.Changed = names(field{"allowed_to_push", entriesKey(after.PushAccessLevels) != entriesKey(before.PushAccessLevels)},
+		field{"allowed_to_merge", entriesKey(after.MergeAccessLevels) != entriesKey(before.MergeAccessLevels)})
+	if !holdsLevel(after.PushAccessLevels, in.Push) || !holdsLevel(after.MergeAccessLevels, in.Merge) {
+		out.Notes = append(out.Notes, "GitLab answered without error, but the rule it returned does not hold the levels asked for; "+
+			"list_protected_branches shows what it holds.")
+	}
+	return out, nil
+}
+
+// groupRule explains a rule the project's own rules lack. GitLab reads
+// one rule from the project's own (find_by! on protected_branches), and
+// lists them with its group's (all_protected_branches, at most 100), so a
+// group's rule is listed but answers 404 by name
+// (lib/api/protected_branches.rb and app/finders/protected_branches_finder.rb
+// at v19.5.6-ee).
+func (s *Service) groupRule(ctx context.Context, t target, name string, err error) error {
+	if !gapi.IsClass(err, gapi.ClassNotFound) {
+		return err
+	}
+	rows, _, listErr := s.client.ListProtectedBranches(ctx, t.p, gapi.ListOptions{PerPage: gapi.MaxPerPage})
+	if listErr == nil && slices.ContainsFunc(rows, func(r gitlab.ProtectedBranch) bool { return r.Name == name }) {
+		return gapi.Errf(gapi.ClassBlocked, "the rule %q is set on a group, for every project under it; this server changes "+
+			"only a project's own rules, and nothing was sent", name)
+	}
+	return err
+}
+
+// levelChanges is the PATCH entries that leave a list holding one role
+// entry at level: every other entry destroyed, and level added only when
+// absent, because GitLab refuses a level the list already holds even
+// beside that entry's destroy: a role's access_level is unique per rule
+// (app/models/concerns/protected_ref_access.rb at v19.5.6-ee), checked
+// by the live spike "how a protected-branch rule's levels change". A
+// user, group or deploy-key entry is refused, since a role change would
+// leave it allowed.
+func levelChanges(what string, entries []gitlab.AccessLevel, level *int) ([]gapi.AccessChange, error) {
+	if level == nil {
+		return nil, nil
+	}
+	var out []gapi.AccessChange
+	held := false
+	for _, e := range entries {
+		switch {
+		case accessRule(e).Kind != "role":
+			return nil, gapi.Errf(gapi.ClassBlocked, "who may %s includes a user, a group or a deploy key, which this server does not "+
+				"change, and setting the role alone would leave them allowed; nothing was sent. Change the rule in GitLab", what)
+		case e.AccessLevel != nil && *e.AccessLevel == *level && !held:
+			held = true
+		default:
+			out = append(out, gapi.AccessChange{ID: e.ID, Destroy: true})
+		}
+	}
+	if !held {
+		out = append(out, gapi.AccessChange{AccessLevel: level})
+	}
+	return out, nil
+}
+
+// holdsLevel reports whether a list is one role entry at level; a nil
+// level asks for nothing and always holds.
+func holdsLevel(entries []gitlab.AccessLevel, level *int) bool {
+	if level == nil {
+		return true
+	}
+	return len(entries) == 1 && accessRule(entries[0]).Kind == "role" && entries[0].AccessLevel != nil && *entries[0].AccessLevel == *level
+}
+
+// settleLevels turns a PATCH's ambiguous failure into its verdict by
+// reading the rule (D-34). Every other error comes back unchanged.
+func (s *Service) settleLevels(ctx context.Context, t target, err error, name, version string, in ProtectedBranchRequest) error {
+	if !gapi.IsClass(err, gapi.ClassAmbiguousOutcome) {
+		return err
+	}
+	now, readErr := s.client.GetProtectedBranch(ctx, t.p, name)
+	switch {
+	case readErr != nil:
+		return gapi.Wrap(gapi.ClassAmbiguousOutcome, err, "GitLab did not confirm the change of the rule, and reading it failed too, "+
+			"so it is unknown: %s", settledUnknown)
+	case holdsLevel(now.PushAccessLevels, in.Push) && holdsLevel(now.MergeAccessLevels, in.Merge):
+		return gapi.Wrap(gapi.ClassAmbiguousOutcome, err, "GitLab did not confirm the change of the rule, but a read shows it holds "+
+			"the levels asked for. %s", settledLanded)
+	case protectedBranchVersion(*now) == version:
+		return gapi.Wrap(gapi.ClassAmbiguousOutcome, err, "GitLab did not confirm the change of the rule, and a read shows it "+
+			"unchanged. %s", settledNotLanded)
+	}
+	return gapi.Wrap(gapi.ClassAmbiguousOutcome, err, "GitLab did not confirm the change of the rule, and a read shows it "+
+		"changed otherwise, so it is unknown: %s", settledUnknown)
+}

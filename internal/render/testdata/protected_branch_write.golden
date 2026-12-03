@@ -1,0 +1,7 @@
+Changed the protected-branch rule.
+Project: example-group/alpha (project id 2001), public: anyone can see what is written there.
+Before: main: push maintainer and above; merge maintainer and above; force push no; version 9f86d081884c7d65
+Rule: main: push no one; merge maintainer and above; force push no; version 60303ae22b998861
+Changed, as read back: allowed_to_push.
+version is 60303ae22b998861; pass it to update_protected_branch for the next change.
+This server commits to no branch a rule covers, whatever the levels allow; code reaches one through a merge request.

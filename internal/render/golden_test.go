@@ -186,10 +186,10 @@ func TestGoldens(t *testing.T) {
 			{ID: 1, Name: "main", AllowedToPush: []model.AccessRule{{Kind: "role", AccessLevel: intp(40), Role: strp("maintainer")}},
 				AllowedToMerge:            []model.AccessRule{{Kind: "role", AccessLevel: intp(30), Role: strp("developer")}},
 				AllowedToUnprotect:        []model.AccessRule{{Kind: "role", AccessLevel: intp(40), Role: strp("maintainer")}},
-				CodeOwnerApprovalRequired: boolp(false), Inherited: boolp(false)},
+				CodeOwnerApprovalRequired: boolp(false), Inherited: boolp(false), Version: "9f86d081884c7d65"},
 			{ID: 2, Name: "release/*", Wildcard: true, AllowedToPush: []model.AccessRule{},
 				AllowedToMerge: []model.AccessRule{{Kind: "user", UserID: int64p(7)},
-					{Kind: "role", AccessLevel: intp(50)}}, AllowForcePush: true, Inherited: boolp(true)}},
+					{Kind: "role", AccessLevel: intp(50)}}, AllowForcePush: true, Inherited: boolp(true), Version: "60303ae22b998861"}},
 			Listing: model.Listing{Returned: 2, Complete: true, Total: intp(2)}}, bd),
 		"protected_branches_none": ProtectedBranches(model.ProtectedBranches{Project: alpha, Rules: []model.ProtectedBranch{},
 			Listing: model.Listing{Returned: 0, Complete: true, Total: intp(0)}}, bd),
@@ -331,7 +331,20 @@ func TestGoldensPhase1(t *testing.T) {
 
 func TestGoldensPhase2(t *testing.T) {
 	public := model.WriteTarget{Project: alpha, Visibility: "public"}
+	ruleBefore := model.ProtectedBranch{ID: 1, Name: "main", Version: "9f86d081884c7d65",
+		AllowedToPush:  []model.AccessRule{{Kind: "role", AccessLevel: intp(40), Role: strp("maintainer")}},
+		AllowedToMerge: []model.AccessRule{{Kind: "role", AccessLevel: intp(40), Role: strp("maintainer")}}}
+	ruleAfter := ruleBefore
+	ruleAfter.Version, ruleAfter.AllowedToPush = "60303ae22b998861", []model.AccessRule{{Kind: "role", AccessLevel: intp(0), Role: strp("no one")}}
 	cases := map[string]string{
+		"protected_branch_write": ProtectedBranchWrite(model.ProtectedBranchWrite{Outcome: "updated", Before: ruleBefore, Rule: ruleAfter,
+			Changed: []string{"allowed_to_push"}, Write: model.Write{Target: public}}, bd),
+		"protected_branch_write_dry_run": ProtectedBranchWrite(model.ProtectedBranchWrite{Outcome: "dry_run", Before: ruleBefore,
+			Rule: ruleBefore, Changed: []string{}, Write: model.Write{DryRun: true, Target: public,
+				WouldSend: &model.Preview{Method: "PATCH", Operation: "change the protected-branch rule", Fields: []string{"allowed_to_push"}}}}, bd),
+		"protected_branch_write_unchanged": ProtectedBranchWrite(model.ProtectedBranchWrite{Outcome: "unchanged", Before: ruleBefore,
+			Rule: ruleBefore, Changed: []string{}, Write: model.Write{Target: public,
+				Notes: []string{"The rule already has those levels; nothing was sent."}}}, bd),
 		"issue_update": IssueWrite(model.IssueWrite{Outcome: "updated", IID: 12, WebURL: "https://gitlab.example.com/example-group/alpha/-/issues/12",
 			State: "closed", LabelsBefore: []string{"bug"}, Labels: []string{"bug", "priority::high"}, Assignees: []string{"bob"},
 			Milestone: &model.Milestone{ID: 90001, Title: "Sprint 2", State: "active"}, DueDate: "2026-02-01", UpdatedAt: tp(t1),

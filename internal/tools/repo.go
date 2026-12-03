@@ -91,7 +91,8 @@ func listProtectedBranches() definition {
 			"each branch name or wildcard such as release/*, who may push, merge and unprotect, whether force push is " +
 			"allowed, and whether the rule is set on a group. It explains who can push to a branch, and why " +
 			"create_commit refuses one: this server commits to no protected branch, whatever the levels allow. " +
-			"list_branches says whether one branch is protected. Paged by max (default 20, at most 100) and page_token."},
+			"list_branches says whether one branch is protected. Each rule's version is the witness update_protected_branch " +
+			"takes, when GITLAB_MCP_ENABLE_SHIP registers it. Paged by max (default 20, at most 100) and page_token."},
 		run: func(ctx context.Context, svc *service.Service, in listProtectedBranchesIn) (model.ProtectedBranches, error) {
 			return svc.ListProtectedBranches(ctx, string(in.Project), listOptions(in.Max, in.PageToken))
 		},

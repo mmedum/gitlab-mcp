@@ -432,3 +432,22 @@ func UploadWrite(w model.UploadWrite, _ Boundary) string {
 	fmt.Fprintf(&b, "\nFrom another project, link it as %s on gitlab.com.", Ident(w.FullPath))
 	return b.String()
 }
+
+// ProtectedBranchWrite renders update_protected_branch.
+func ProtectedBranchWrite(w model.ProtectedBranchWrite, _ Boundary) string {
+	var b strings.Builder
+	head := map[string]string{"updated": "Changed the protected-branch rule.", "unchanged": "The protected-branch rule was not changed."}[w.Outcome]
+	writeHead(&b, head, w.Write)
+	if w.Outcome == "updated" {
+		b.WriteString("\nBefore: " + ruleLine(w.Before))
+	}
+	b.WriteString("\nRule: " + ruleLine(w.Rule))
+	if w.Outcome == "updated" {
+		changedLine(&b, w.Outcome, w.Changed)
+	}
+	if !w.DryRun {
+		fmt.Fprintf(&b, "\nversion is %s; pass it to update_protected_branch for the next change.", Ident(w.Rule.Version))
+	}
+	b.WriteString("\n" + noCommitLine)
+	return b.String()
+}

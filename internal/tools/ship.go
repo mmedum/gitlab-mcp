@@ -352,3 +352,32 @@ func deleteComment() definition {
 		text: render.CommentDelete,
 	}
 }
+
+type updateProtectedBranchIn struct {
+	Project          idOrPath `json:"project" jsonschema:"The project: its numeric id, its full path such as group/sub/project, or its web URL"`
+	Name             string   `json:"name" jsonschema:"The rule's name as list_protected_branches returned it: a branch name, or a wildcard such as release/*"`
+	Version          string   `json:"version" jsonschema:"The rule's version as list_protected_branches returned it. The change is refused [stale] if the rule changed since. A [stale] refusal is NOT a retry signal: read it again and decide whether the change still makes sense"`
+	PushAccessLevel  *int     `json:"push_access_level,omitempty" jsonschema:"Who may push: 0 no one, or 40 maintainers. Omit to leave it as it is"`
+	MergeAccessLevel *int     `json:"merge_access_level,omitempty" jsonschema:"Who may merge: 0 no one, or 40 maintainers. Omit to leave it as it is"`
+	DryRun           bool     `json:"dry_run,omitempty" jsonschema:"Check the rule and return what would be sent without changing it"`
+}
+
+// updateProtectedBranch changes a rule's levels and nothing else (D-106):
+// the rule keeps covering the same branches, so the guard that keeps
+// this server's commits off protected branches (D-33) still holds.
+func updateProtectedBranch() definition {
+	return tool[updateProtectedBranchIn, model.ProtectedBranchWrite]{
+		sp: spec{Name: "update_protected_branch", Kind: Ship, Idempotent: true,
+			Description: "Set who may push to and merge into the branches a protected-branch rule covers: 0 no one, or 40 " +
+				"maintainers. It does not unprotect a branch or allow a force push, and other levels are refused [invalid]. " +
+				"A rule set on a group is refused [blocked], and so is a change to a list that names a user, a group or a " +
+				"deploy key. version from " +
+				"list_protected_branches is required. The branches stay protected, so this server still commits to none of " +
+				"them." + shipNote + visibleNote},
+		run: func(ctx context.Context, svc *service.Service, in updateProtectedBranchIn) (model.ProtectedBranchWrite, error) {
+			return svc.UpdateProtectedBranch(ctx, service.ProtectedBranchRequest{Project: string(in.Project), Name: in.Name,
+				Version: in.Version, Push: in.PushAccessLevel, Merge: in.MergeAccessLevel})
+		},
+		text: render.ProtectedBranchWrite,
+	}
+}

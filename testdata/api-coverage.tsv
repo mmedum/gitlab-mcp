@@ -388,10 +388,10 @@ GET /projects/{id}/repository/tags/{tag_name}/signature	deferred	1	a tag's signa
 
 # Protected branches and tags: read by the create_commit and create_tag guards;
 # every write written off
-GET /projects/{id}/protected_branches/{name}	deferred	1	one rule; list_protected_branches and the guard read the list, wildcards included
-POST /projects/{id}/protected_branches	written-off	1	a branch protection change: written off, not gated (D-96)
-PATCH /projects/{id}/protected_branches/{name}	written-off	1	a branch protection change: written off, not gated (D-96)
-DELETE /projects/{id}/protected_branches/{name}	written-off	1	a branch protection change: written off, not gated (D-96)
+GET /projects/{id}/protected_branches/{name}	gated	1	Client.GetProtectedBranch: update_protected_branch, Ship, reads the rule and holds it to its version
+POST /projects/{id}/protected_branches	written-off	1	protecting a branch: written off, not gated (D-96); update_protected_branch changes an existing rule's levels only (D-106)
+PATCH /projects/{id}/protected_branches/{name}	gated	1	Client.UpdateProtectedBranch: update_protected_branch, Ship, sets push and merge to 0 or 40 under a version witness (D-106)
+DELETE /projects/{id}/protected_branches/{name}	written-off	1	unprotecting a branch: written off, not gated (D-96, D-106)
 GET /projects/{id}/protected_tags	gated	1	Client.ListProtectedTags: create_tag refuses a name a rule covers
 * /projects/{id}/protected_tags*	written-off	3	changing tag protection is administration, and the listing carries each rule (D-11)
 * /groups/{id}/protected_branches*	written-off	5	group branch protection, Premium: a protection change, written off, not gated (D-96)
