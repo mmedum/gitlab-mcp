@@ -43,6 +43,12 @@ func (s *Service) CreateProject(ctx context.Context, in ProjectRequest) (model.P
 		vis = "private"
 	}
 	switch {
+	case in.DefaultBranch != "" && !in.InitializeWithReadme:
+		// GitLab reports its own default for an empty project whatever
+		// default_branch says: the live step "an empty project is created
+		// in the run's subgroup" sent trunk and read back main.
+		return model.ProjectCreate{}, gapi.Errf(gapi.ClassInvalid, "default_branch needs initialize_with_readme: GitLab keeps it "+
+			"only with a first commit. An empty project takes its default branch from the first push")
 	case strings.TrimSpace(in.Name) == "":
 		return model.ProjectCreate{}, gapi.Errf(gapi.ClassInvalid, "name is empty")
 	case !projectPath.MatchString(in.Path) || strings.Contains(in.Path, ".."):
@@ -63,8 +69,8 @@ func (s *Service) CreateProject(ctx context.Context, in ProjectRequest) (model.P
 			"nothing was sent. To create a project here, add the group to that setting and restart the server", config.EnvWriteNamespaces)
 	}
 	if visibilityRank(vis) > visibilityRank(grp.Visibility) {
-		return model.ProjectCreate{}, gapi.Errf(gapi.ClassBlocked, "the group is %s, and GitLab would make a %s project %s without saying so; "+
-			"nothing was sent. Pass a visibility no wider than the group's", grp.Visibility, vis, grp.Visibility)
+		return model.ProjectCreate{}, gapi.Errf(gapi.ClassBlocked, "the group is %s, and GitLab would lower the project's visibility from %s to %s "+
+			"without saying so; nothing was sent. Pass a visibility no wider than the group's", grp.Visibility, vis, grp.Visibility)
 	}
 	body := gapi.ProjectCreate{Name: in.Name, Path: in.Path, NamespaceID: grp.ID, Visibility: vis, Description: in.Description,
 		InitializeWithReadme: in.InitializeWithReadme, DefaultBranch: in.DefaultBranch}

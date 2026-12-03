@@ -3253,7 +3253,9 @@ visibility wider than the group's is refused `[blocked]` before
 anything is sent, because GitLab lowers it to the group's without an
 error. The project is empty unless `initialize_with_readme` is set,
 since a first commit on the remote would conflict with the local
-history. The result gives the id, the path, the web URL and both clone
+history. `default_branch` is refused without it, because GitLab reports
+its own default for an empty project, and the first push sets the
+branch. The result gives the id, the path, the web URL and both clone
 URLs.
 
 A new project reaches nothing that exists: no other project, member or

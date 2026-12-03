@@ -1498,9 +1498,10 @@ func TestCreateProject(t *testing.T) {
 		t.Errorf("dry run = %v", dry)
 	}
 
-	text, made := h.ok("create_project", in(map[string]any{"default_branch": "trunk"}))
+	h.fails("create_project", in(map[string]any{"default_branch": "trunk"}), "invalid")
+	text, made := h.ok("create_project", in(nil))
 	if get(made, "outcome") != "created" || get(made, "path_with_namespace") != "example-group/sub/tool" ||
-		get(made, "visibility") != "internal" || get(made, "empty_repo") != true || get(made, "default_branch") != "trunk" ||
+		get(made, "visibility") != "internal" || get(made, "empty_repo") != true || get(made, "default_branch") != "main" ||
 		get(made, "ssh_url_to_repo") != "git@gitlab.example.com:example-group/sub/tool.git" ||
 		!strings.Contains(text, "The repository is empty") {
 		t.Fatalf("create = %v\n%s", made, text)
@@ -1516,8 +1517,9 @@ func TestCreateProject(t *testing.T) {
 		h.fails("create_project", in(map[string]any{"path": bad}), "invalid")
 	}
 
-	_, readme := h.ok("create_project", in(map[string]any{"path": "tool2", "initialize_with_readme": true, "visibility": "private"}))
-	if get(readme, "empty_repo") != false || get(readme, "visibility") != "private" {
+	_, readme := h.ok("create_project", in(map[string]any{"path": "tool2", "initialize_with_readme": true, "visibility": "private",
+		"default_branch": "trunk"}))
+	if get(readme, "empty_repo") != false || get(readme, "visibility") != "private" || get(readme, "default_branch") != "trunk" {
 		t.Errorf("with a README = %v", readme)
 	}
 	// A private group takes no internal project.

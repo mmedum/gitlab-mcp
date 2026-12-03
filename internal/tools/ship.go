@@ -389,7 +389,7 @@ type createProjectIn struct {
 	Visibility           string `json:"visibility,omitempty" jsonschema:"private (the default) or internal, and no wider than the group's"`
 	Description          string `json:"description,omitempty" jsonschema:"The project's description"`
 	InitializeWithReadme bool   `json:"initialize_with_readme,omitempty" jsonschema:"Commit a README. Leave it off to push an existing local branch to the empty project"`
-	DefaultBranch        string `json:"default_branch,omitempty" jsonschema:"The default branch's name. Omit for the group's or the instance's default"`
+	DefaultBranch        string `json:"default_branch,omitempty" jsonschema:"The default branch's name, with initialize_with_readme only. An empty project takes it from the first push"`
 	DryRun               bool   `json:"dry_run,omitempty" jsonschema:"Check the group and return what would be sent without creating anything"`
 }
 

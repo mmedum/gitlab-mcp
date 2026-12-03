@@ -12,7 +12,7 @@ import (
 // https://gitlab.com/gitlab-org/gitlab/-/blob/v19.5.6-ee/app/services/projects/create_service.rb,
 // as the live steps on create_project check: a visibility
 // wider than the group's is lowered to the group's without an error, the
-// default branch is the one given or main, and only
+// default branch is the one given only with a first commit, and only
 // initialize_with_readme makes a first commit.
 
 // createProject answers POST /projects for a group the account may
@@ -52,9 +52,11 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request, user stri
 	}
 	p := s.newProject(g.path, in.Path, in.Name, vis, g.id, user)
 	p.Description = in.Description
-	p.DefaultBranch = in.DefaultBranch
-	if p.DefaultBranch == "" {
-		p.DefaultBranch = "main"
+	// An empty project reports the instance's default, whatever
+	// default_branch says.
+	p.DefaultBranch = "main"
+	if in.InitializeWithReadme && in.DefaultBranch != "" {
+		p.DefaultBranch = in.DefaultBranch
 	}
 	p.EmptyRepo = !in.InitializeWithReadme
 	if in.InitializeWithReadme {
