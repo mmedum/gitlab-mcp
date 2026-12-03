@@ -381,3 +381,33 @@ func updateProtectedBranch() definition {
 		text: render.ProtectedBranchWrite,
 	}
 }
+
+type createProjectIn struct {
+	Namespace            string `json:"namespace" jsonschema:"The group to create the project in: its numeric id or full path, such as group/sub. It must be inside GITLAB_MCP_WRITE_NAMESPACES"`
+	Name                 string `json:"name" jsonschema:"The project's name"`
+	Path                 string `json:"path" jsonschema:"The project's own path segment, without a slash, such as my-tool"`
+	Visibility           string `json:"visibility,omitempty" jsonschema:"private (the default) or internal, and no wider than the group's"`
+	Description          string `json:"description,omitempty" jsonschema:"The project's description"`
+	InitializeWithReadme bool   `json:"initialize_with_readme,omitempty" jsonschema:"Commit a README. Leave it off to push an existing local branch to the empty project"`
+	DefaultBranch        string `json:"default_branch,omitempty" jsonschema:"The default branch's name, with initialize_with_readme only. An empty project takes it from the first push"`
+	DryRun               bool   `json:"dry_run,omitempty" jsonschema:"Check the group and return what would be sent without creating anything"`
+}
+
+// createProject makes an empty project in a group the operator listed
+// (D-107): it reaches only that new project, never public.
+func createProject() definition {
+	return tool[createProjectIn, model.ProjectCreate]{
+		sp: spec{Name: "create_project", Kind: Ship, Confined: true, Enums: map[string][]string{"visibility": {"private", "internal"}},
+			Description: "Create an empty project in a group inside GITLAB_MCP_WRITE_NAMESPACES, to push an existing local " +
+				"repository to. visibility is private or internal: public is refused [invalid], and a visibility wider than " +
+				"the group's is refused [blocked], since GitLab would lower it without saying so. The result gives the " +
+				"project's id, path, web URL and clone URLs." + shipNote + " Only registered because " +
+				"GITLAB_MCP_WRITE_NAMESPACES is set."},
+		run: func(ctx context.Context, svc *service.Service, in createProjectIn) (model.ProjectCreate, error) {
+			return svc.CreateProject(ctx, service.ProjectRequest{Namespace: in.Namespace, Name: in.Name, Path: in.Path,
+				Visibility: in.Visibility, Description: in.Description, InitializeWithReadme: in.InitializeWithReadme,
+				DefaultBranch: in.DefaultBranch})
+		},
+		text: render.ProjectCreate,
+	}
+}

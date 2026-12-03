@@ -221,7 +221,8 @@ func (s *Server) newProject(namespace, path, name, visibility string, groupID in
 		Project: gitlab.Project{
 			ID: id, Name: name, NameWithNamespace: "Example Group / " + name, Path: path, PathWithNamespace: full,
 			Description: "A generated project for tests.", DefaultBranch: "main", Visibility: visibility,
-			WebURL: s.URL + "/" + full, Topics: []string{"example"}, CreatedAt: created, LastActivityAt: &created,
+			WebURL: s.URL + "/" + full, SSHURLToRepo: "git@gitlab.example.com:" + full + ".git",
+			HTTPURLToRepo: s.URL + "/" + full + ".git", Topics: []string{"example"}, CreatedAt: created, LastActivityAt: &created,
 			Namespace: ns, OpenIssuesCount: &open,
 			// GitLab's default for a new project; SetMediaAuth changes it.
 			EnforceAuthChecksOnUploads: &mediaAuth,

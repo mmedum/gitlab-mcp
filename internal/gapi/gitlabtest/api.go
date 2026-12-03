@@ -50,8 +50,7 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request, rest string) {
 	case get && s.servePlanningTop(w, r, user, seg):
 	case s.serveToolsetTop(w, r, user, seg):
 	case s.serveSuggestions(w, r, user, seg):
-	case r.Method == http.MethodPost && match(seg, "todos", "*", "mark_as_done"):
-		s.markTodoDone(w, user, seg[1])
+	case r.Method == http.MethodPost && s.serveTopWrite(w, r, user, seg):
 	case get && len(seg) >= 3 && seg[0] == "groups" && seg[2] == "epics":
 		s.serveEpics(w, r, seg[1], seg[3:])
 	case get && (len(seg) == 2 || len(seg) == 3) && seg[0] == "groups":
@@ -65,6 +64,20 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request, rest string) {
 	default:
 		routeNotFound(w)
 	}
+}
+
+// serveTopWrite serves the account-level POSTs: a to-do marked done and
+// a project created; it reports whether it answered.
+func (s *Server) serveTopWrite(w http.ResponseWriter, r *http.Request, user string, seg []string) bool {
+	switch {
+	case match(seg, "todos", "*", "mark_as_done"):
+		s.markTodoDone(w, user, seg[1])
+	case match(seg, "projects"):
+		s.createProject(w, r, user)
+	default:
+		return false
+	}
+	return true
 }
 
 // serveTopRead serves the account-level reads that are neither planning
@@ -457,7 +470,6 @@ func (s *Server) projectJSON(p *project) map[string]any {
 	// can prove the client never decodes it.
 	return withExtra(p.Project, map[string]any{
 		"runners_token":                   "fixture-secret-never-decoded",
-		"ssh_url_to_repo":                 "git@gitlab.example.com:" + p.PathWithNamespace + ".git",
 		"container_registry_image_prefix": "registry.example.com/" + p.PathWithNamespace,
 		"issues_access_level":             issuesAccess(p),
 	})

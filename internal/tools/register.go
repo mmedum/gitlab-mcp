@@ -117,6 +117,9 @@ type spec struct {
 	// Destructive tool may set it.
 	// https://code.claude.com/docs/en/mcp
 	PromptEveryCall bool
+	// Confined registers the tool only when GITLAB_MCP_WRITE_NAMESPACES
+	// names where it may write (D-107).
+	Confined bool
 }
 
 // quickActionMeta is the _meta key the guarded inputs are declared under.
@@ -158,6 +161,9 @@ func gate(sp spec, cfg config.Config, granted []string) string {
 		if cfg.ReadOnly || !cfg.EnableDestructive {
 			return "destructive"
 		}
+	}
+	if sp.Confined && len(cfg.WriteNamespaces) == 0 {
+		return "namespaces"
 	}
 	if sp.Toolset != "" && !cfg.ToolsetEnabled(sp.Toolset) {
 		return "toolset"

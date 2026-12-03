@@ -29,7 +29,7 @@ func definitions() []definition {
 		listLabels(), listMilestones(), listBoards(), search(), listTodos(), markTodosDone(), addTodo(), subscribe(), react(),
 		uploadFile(),
 		mergeMergeRequest(), cancelAutoMerge(), approveMergeRequest(), unapproveMergeRequest(), applySuggestions(), rebaseMergeRequest(), moveIssue(),
-		updateProtectedBranch(),
+		updateProtectedBranch(), createProject(),
 		runPipeline(), runMergeRequestPipeline(), retryPipeline(), retryJob(), playJob(), cancelPipeline(),
 		deleteBranch(), deleteComment(), makeIssuePublic(),
 		listWikiPages(), getWikiPage(), saveWikiPage(), deleteWikiPage(),
@@ -42,6 +42,11 @@ func definitions() []definition {
 	}
 }
 
+// surfaceNamespace is the write namespace FullSurface sets when none is,
+// so the tools confined to one register. It is the in-memory instance's
+// top group, so writes in tests run under FullSurface stay allowed.
+const surfaceNamespace = "example-group"
+
 // FullSurface is the configuration under which every tool registers:
 // the schema dump and the schema diff compare the whole registrable
 // surface, so a gated tool is neither reported as new on every run nor
@@ -52,6 +57,9 @@ func FullSurface(cfg config.Config) config.Config {
 	cfg.EnableShip = true
 	cfg.EnableDestructive = true
 	cfg.Toolsets = append([]string(nil), config.Toolsets...)
+	if len(cfg.WriteNamespaces) == 0 {
+		cfg.WriteNamespaces = []string{surfaceNamespace}
+	}
 	return cfg
 }
 

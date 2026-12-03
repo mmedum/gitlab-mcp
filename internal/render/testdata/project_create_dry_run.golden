@@ -1,0 +1,5 @@
+Dry run: nothing was written. It would create a project with POST, sending name, path, namespace_id, visibility, initialize_with_readme.
+Group: example-group/sub, internal.
+Project: example-group/sub/tool would be private: only its members can see what is written there.
+Default branch: the group's or the instance's default.
+The repository would be empty, so a local branch can be pushed to it.

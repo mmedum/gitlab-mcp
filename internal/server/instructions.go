@@ -71,6 +71,8 @@ var toolPhrases = []phrase{
 	{lead: "Drive CI with ", tools: []string{"run_pipeline", "run_merge_request_pipeline", "retry_pipeline", "retry_job", "play_job",
 		"cancel_pipeline"},
 		tail: "; variable values are sent and never shown."},
+	{lead: "", tools: []string{"create_project"}, tail: " creates an empty private or internal project in a group " +
+		"GITLAB_MCP_WRITE_NAMESPACES lists, to push a local repository to."},
 	{lead: "", tools: []string{"move_issue"}, tail: " moves an issue to another project, never to one more people can see."},
 	{lead: "", tools: []string{"update_protected_branch"}, tail: " sets who may push to and merge into a protected branch: " +
 		"no one or maintainers; the branch stays protected, and it needs the version from list_protected_branches."},
