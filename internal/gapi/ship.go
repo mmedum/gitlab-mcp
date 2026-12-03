@@ -249,3 +249,36 @@ func (c *Client) DeleteMergeRequestNote(ctx context.Context, p Project, iid, not
 	return c.Do(ctx, Call{Method: "DELETE", Path: "projects/{}/merge_requests/{}/notes/{}", Args: []string{p.segment(), idArg(iid), idArg(note)},
 		UnmodifiedSince: shownSince(updatedAt), Name: "delete_comment"}, nil)
 }
+
+// AccessChange is one entry of a protected-branch PATCH: a new role
+// level, or an entry destroyed by its id.
+type AccessChange struct {
+	ID          int64 `json:"id,omitempty"`
+	AccessLevel *int  `json:"access_level,omitempty"`
+	Destroy     bool  `json:"_destroy,omitempty"`
+}
+
+// ProtectedBranchUpdate is PATCH …/protected_branches/:name's request.
+// A list left nil is not sent, and its entries stay as they are.
+type ProtectedBranchUpdate struct {
+	AllowedToPush  []AccessChange `json:"allowed_to_push,omitempty"`
+	AllowedToMerge []AccessChange `json:"allowed_to_merge,omitempty"`
+}
+
+// GetProtectedBranch reads one protected-branch rule by its name, a
+// wildcard included.
+func (c *Client) GetProtectedBranch(ctx context.Context, p Project, name string) (*gitlab.ProtectedBranch, error) {
+	var out gitlab.ProtectedBranch
+	err := c.Do(ctx, Call{Method: "GET", Path: "projects/{}/protected_branches/{}", Args: []string{p.segment(), name},
+		Name: "get_protected_branch"}, &out)
+	return &out, err
+}
+
+// UpdateProtectedBranch changes who may push to and merge into the
+// branches a rule covers. It is a PATCH, so it is never repeated.
+func (c *Client) UpdateProtectedBranch(ctx context.Context, p Project, name string, in ProtectedBranchUpdate) (*gitlab.ProtectedBranch, error) {
+	var out gitlab.ProtectedBranch
+	err := c.Do(ctx, Call{Method: "PATCH", Path: "projects/{}/protected_branches/{}", Args: []string{p.segment(), name}, Body: in,
+		Name: "update_protected_branch"}, &out)
+	return &out, err
+}

@@ -72,6 +72,8 @@ var toolPhrases = []phrase{
 		"cancel_pipeline"},
 		tail: "; variable values are sent and never shown."},
 	{lead: "", tools: []string{"move_issue"}, tail: " moves an issue to another project, never to one more people can see."},
+	{lead: "", tools: []string{"update_protected_branch"}, tail: " sets who may push to and merge into a protected branch: " +
+		"no one or maintainers; the branch stays protected, and it needs the version from list_protected_branches."},
 	{lead: "Delete with ", tools: []string{"delete_branch", "delete_comment", "delete_wiki_page", "delete_label", "delete_milestone",
 		"delete_tag", "delete_snippet"},
 		tail: ": each needs confirm: true and the witness from your read, and nothing deleted comes back."},

@@ -1410,3 +1410,62 @@ func TestPlayJobKeepsGitLabsReason(t *testing.T) {
 		t.Errorf("reason lost: %s", text)
 	}
 }
+
+func TestUpdateProtectedBranch(t *testing.T) {
+	h := newHarness(t, harnessOptions{cfg: ship})
+	_, list := h.ok("list_protected_branches", map[string]any{"project": alpha})
+	version := get(list, "rules", 1, "version").(string)
+	if get(list, "rules", 1, "name") != "release/*" || version == "" {
+		t.Fatalf("list = %v", list)
+	}
+	rule := map[string]any{"project": alpha, "name": "release/*", "version": version}
+	with := func(extra map[string]any) map[string]any {
+		out := maps.Clone(rule)
+		maps.Copy(out, extra)
+		return out
+	}
+	h.fails("update_protected_branch", with(map[string]any{"push_access_level": 30}), "invalid")
+	h.fails("update_protected_branch", with(nil), "invalid")
+	h.fails("update_protected_branch", with(map[string]any{"version": "", "push_access_level": 0}), "invalid")
+	h.fails("update_protected_branch", with(map[string]any{"version": "0000", "push_access_level": 0}), "stale")
+	h.fails("update_protected_branch", with(map[string]any{"name": "no-such-rule", "push_access_level": 0}), "not_found")
+
+	before := writesSent(h)
+	_, dry := h.ok("update_protected_branch", with(map[string]any{"push_access_level": 0, "dry_run": true}))
+	if get(dry, "outcome") != "dry_run" || strings.Join(strs(get(dry, "would_send", "fields")), ",") != "allowed_to_push" ||
+		writesSent(h) != before {
+		t.Errorf("dry run = %v", dry)
+	}
+
+	text, up := h.ok("update_protected_branch", with(map[string]any{"push_access_level": 0}))
+	if get(up, "outcome") != "updated" || strings.Join(strs(get(up, "changed")), ",") != "allowed_to_push" ||
+		get(up, "rule", "allowed_to_push", 0, "access_level") != float64(0) || len(get(up, "rule", "allowed_to_push").([]any)) != 1 ||
+		get(up, "rule", "allowed_to_merge", 0, "access_level") != float64(40) || !strings.Contains(text, "push no one") {
+		t.Fatalf("push 0 = %v\n%s", up, text)
+	}
+	next := get(up, "rule", "version").(string)
+	if next == version {
+		t.Errorf("the version did not move: %s", next)
+	}
+	h.fails("update_protected_branch", with(map[string]any{"merge_access_level": 0}), "stale")
+
+	before = writesSent(h)
+	_, same := h.ok("update_protected_branch", with(map[string]any{"version": next, "push_access_level": 0}))
+	if get(same, "outcome") != "unchanged" || writesSent(h) != before {
+		t.Errorf("same level = %v", same)
+	}
+
+	_, both := h.ok("update_protected_branch", with(map[string]any{"version": next, "push_access_level": 40, "merge_access_level": 0}))
+	if strings.Join(strs(get(both, "changed")), ",") != "allowed_to_push,allowed_to_merge" ||
+		get(both, "rule", "allowed_to_push", 0, "access_level") != float64(40) ||
+		get(both, "rule", "allowed_to_merge", 0, "access_level") != float64(0) {
+		t.Fatalf("both = %v", both)
+	}
+	_, again := h.ok("list_protected_branches", map[string]any{"project": alpha})
+	if get(again, "rules", 1, "version") != get(both, "rule", "version") {
+		t.Errorf("list version %v, write version %v", get(again, "rules", 1, "version"), get(both, "rule", "version"))
+	}
+	// The rule still covers its branches, so the commit guard still holds.
+	h.fails("create_commit", map[string]any{"project": alpha, "branch": "release/1.0", "message": "x",
+		"actions": []any{map[string]any{"action": "create", "file_path": "x.txt", "content": "x"}}}, "blocked")
+}

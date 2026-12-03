@@ -506,6 +506,7 @@ code.
 | D-103 | On a merge-train project, a merge goes through the train | accepted | TestMergeOnATrainProject, TestGetProjectReportsMergeTrains |
 | D-104 | A write's 401 is settled by a read of the account | accepted | TestAWriteRefusedWithAWorkingTokenIsForbidden |
 | D-105 | Epics and iterations are read through REST, in the `planning` toolset | accepted | TestSearchEpics, TestGetEpic, TestListIterations, TestPremiumReadsOnFree |
+| D-106 | `update_protected_branch` sets a rule's push and merge levels to no one or maintainers, as Ship | accepted | TestUpdateProtectedBranch, TestUpdateProtectedBranchRefusesWhatItDoesNotChange |
 
 ### D-01 One stdio binary per person, signed in with their own OAuth application
 
@@ -1399,7 +1400,9 @@ uploads, and the person decides.
 ### D-35 Retries follow the HTTP method, and a 429 is retried for any method
 
 Whether a request repeats follows its HTTP method. GET repeats. PUT
-repeats, since it sets fields to values. POST does not, except the calls
+repeats, since it sets fields to values. PATCH does not, since GitLab's
+nested entries add and destroy by id, which a repeat adds again or does
+not find. POST does not, except the calls
 declared repeatable at their site with the reason: marking a to-do
 done, approving and unapproving, cancelling, resolving. A create never
 repeats (D-34).
@@ -2987,6 +2990,8 @@ Rejected: deleting projects or groups, force-pushing and changing
 protected branches, behind any switch.
 Cost: a person who needs any of these does it in GitLab, and the live
 driver's own scratch-project deletion stays outside the server (D-83).
+D-106 supersedes this for one change: who may push to and merge into
+an existing rule's branches.
 
 ### D-97 Events arrive by webhook
 
@@ -3192,4 +3197,42 @@ always fail.
 Cost: a person on Premium turns the `planning` toolset on to read epics,
 and gets the label and milestone writes with it.
 
-Next ID: D-106
+### D-106 `update_protected_branch` sets a rule's push and merge levels to no one or maintainers, as Ship
+
+`update_protected_branch` changes who may push to and merge into the
+branches an existing rule covers, to 0 (no one) or 40 (maintainers).
+It is Ship in no toolset, so only `GITLAB_MCP_ENABLE_SHIP` registers
+it. It takes the rule's `version` from
+`list_protected_branches`, a hash of the rule, since a rule carries no
+timestamp (D-36).
+
+It does not unprotect a branch, create a rule, allow a force push, or
+set any other level. The rule keeps covering the same branches, so the
+guard that keeps this server's commits off protected branches holds
+whatever the levels say (D-33). That answers D-96's reason for leaving
+protection out: the change no longer removes the guard. Who may merge
+into a protected branch is a decision other people's work depends on,
+which is the effect Ship gates (D-22).
+
+A rule set on a group is refused `[blocked]`, since it covers every
+project under the group; GitLab finds one rule by name among the
+project's own and lists the group's beside them, so the server reads
+the list when the name is not found. A change to a list that names a
+user, a group or a deploy key is refused too, since setting the role
+alone would leave them allowed.
+
+The change is one PATCH. It destroys each entry at another level and
+adds the level asked for only when the list lacks it, because GitLab
+refuses a level the list already holds even beside that entry's
+destroy. A delete and create would also work, but it changes the rule's
+id and leaves the branch unprotected between the two calls. The live
+spike "how a protected-branch rule's levels change" checks both
+answers on gitlab.com.
+
+Rejected: unprotecting, force push, creating rules and the developer
+level, which the shape the reporter of #128 proposed leaves out; Write,
+since the change reaches who may merge; delete and create.
+Cost: a person who needs another level, a new rule or a group's rule
+changes it in GitLab.
+
+Next ID: D-107

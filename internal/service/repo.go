@@ -1,8 +1,11 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
+	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -118,7 +121,38 @@ func protectedBranchRow(r gitlab.ProtectedBranch) model.ProtectedBranch {
 	return model.ProtectedBranch{ID: r.ID, Name: r.Name, Wildcard: strings.Contains(r.Name, "*"),
 		AllowedToPush: accessRules(r.PushAccessLevels), AllowedToMerge: accessRules(r.MergeAccessLevels),
 		AllowedToUnprotect: accessRules(r.UnprotectAccessLevels), AllowForcePush: r.AllowForcePush,
-		CodeOwnerApprovalRequired: r.CodeOwnerApprovalRequired, Inherited: r.Inherited}
+		CodeOwnerApprovalRequired: r.CodeOwnerApprovalRequired, Inherited: r.Inherited, Version: protectedBranchVersion(r)}
+}
+
+// protectedBranchVersion is the witness for a change of a rule: a hash of
+// the rule. A rule exposes no timestamp or version, in CE or EE
+// (lib/api/entities/protected_branch.rb, v19.5.6-ee).
+func protectedBranchVersion(r gitlab.ProtectedBranch) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\x00%t\x00%s", r.Name, r.AllowForcePush, optional(r.CodeOwnerApprovalRequired))
+	for _, list := range [][]gitlab.AccessLevel{r.PushAccessLevels, r.MergeAccessLevels, r.UnprotectAccessLevels} {
+		b.WriteString("\x00" + entriesKey(list))
+	}
+	return contentHash(b.String())
+}
+
+// entriesKey spells out a rule's entries, ids included and in id order,
+// so two reads compare equal only when no entry was added, removed or
+// changed, whatever order GitLab returned them in.
+func entriesKey(list []gitlab.AccessLevel) string {
+	var b strings.Builder
+	for _, a := range slices.SortedFunc(slices.Values(list), func(x, y gitlab.AccessLevel) int { return cmp.Compare(x.ID, y.ID) }) {
+		fmt.Fprintf(&b, "%d:%s:%s:%s:%s;", a.ID, optional(a.AccessLevel), optional(a.UserID), optional(a.GroupID), optional(a.DeployKeyID))
+	}
+	return b.String()
+}
+
+// optional prints a pointer's value, or nothing for nil.
+func optional[T any](v *T) string {
+	if v == nil {
+		return ""
+	}
+	return fmt.Sprint(*v)
 }
 
 // accessRules reads the entries of a protection rule, or of a group's

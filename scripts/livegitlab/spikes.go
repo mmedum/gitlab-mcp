@@ -126,6 +126,7 @@ var spikes = []spike{
 		ask: spikeRun.askJobLogSize},
 	{name: "whether diffpos positions land on GitLab's lines", everyRun: true, ask: spikeRun.askInlinePositions},
 	{name: "whether a wildcard rule sets a branch's protected flag", everyRun: true, ask: spikeRun.askProtectedFlag},
+	{name: "how a protected-branch rule's levels change", alone: "rule-levels", everyRun: true, ask: spikeRun.askRuleLevels},
 	{name: "how soon a read finds what a create made", everyRun: true, ask: spikeRun.askSettleByReading},
 	{name: "what starts GitLab's merge status check", alone: "merge-status", everyRun: true, ask: spikeRun.askMergeStatusCheck},
 	{name: "how a comment delete holds If-Unmodified-Since", everyRun: true, ask: spikeRun.askConditionalDelete},
@@ -984,6 +985,134 @@ func (x spikeRun) askProtectedFlag(ctx context.Context) error {
 	_ = json.Unmarshal(r.body, &b)
 	x.p.Sayf("a branch under a wildcard rule: status %d, protected: %t", r.status, b.Protected)
 	return nil
+}
+
+// askRuleLevels asks how a protected-branch rule's push and merge levels
+// change on the scratch project's tier: whether PATCH takes the
+// allowed_to_push and allowed_to_merge arrays, which only EE's route
+// declares, and whether a delete and a create keep the rule's id. It
+// works on a rule of its own and deletes it.
+func (x spikeRun) askRuleLevels(ctx context.Context) error {
+	project := "projects/" + itoa(x.s.ID) + "/protected_branches"
+	name := levelsRule(x.s)
+	rule := project + "/" + url.PathEscape(name)
+	r, err := x.c.write(ctx, http.MethodPost, project, map[string]any{"name": name, "push_access_level": 40, "merge_access_level": 40})
+	if err != nil || r.status != http.StatusCreated {
+		return fmt.Errorf("create the rule: status %d: %w", r.status, err)
+	}
+	defer func() { _, _ = x.c.send(context.WithoutCancel(ctx), http.MethodDelete, rule, nil, nil, nil) }()
+	first, err := x.ruleLevels(ctx, rule)
+	if err != nil {
+		return err
+	}
+	x.p.Sayf("created: %s", first.levels())
+
+	// Adding an entry, then replacing the one there: GitLab's nested
+	// attributes destroy an entry only by its id with _destroy.
+	patches := []struct {
+		what string
+		body func(ruleLevels) map[string]any
+	}{
+		{"PATCH adding push level 0", func(ruleLevels) map[string]any {
+			return map[string]any{"allowed_to_push": []any{map[string]any{"access_level": 0}}}
+		}},
+		{"PATCH replacing every push entry with level 40", func(l ruleLevels) map[string]any {
+			return map[string]any{"allowed_to_push": replace(l.Push, 40)}
+		}},
+		{"PATCH replacing every merge entry with level 0", func(l ruleLevels) map[string]any {
+			return map[string]any{"allowed_to_merge": replace(l.Merge, 0)}
+		}},
+	}
+	before := first
+	for _, pt := range patches {
+		r, err := x.c.write(ctx, http.MethodPatch, rule, pt.body(before))
+		if err != nil {
+			return err
+		}
+		after, err := x.ruleLevels(ctx, rule)
+		if err != nil {
+			return err
+		}
+		x.p.Sayf("%s: status %d; now %s; changed %t", pt.what, r.status, after.levels(), after.levels() != before.levels())
+		before = after
+	}
+
+	r, err = x.c.send(ctx, http.MethodDelete, rule, nil, nil, nil)
+	if err != nil {
+		return err
+	}
+	x.p.Sayf("DELETE the rule: status %d", r.status)
+	r, err = x.c.write(ctx, http.MethodPost, project, map[string]any{"name": name, "push_access_level": 0, "merge_access_level": 40})
+	if err != nil {
+		return err
+	}
+	again, err := x.ruleLevels(ctx, rule)
+	if err != nil {
+		return err
+	}
+	x.p.Sayf("POST it again with push 0, merge 40: status %d; now %s; same rule id %t", r.status, again.levels(), again.ID == first.ID)
+	return nil
+}
+
+// ruleLevels is what askRuleLevels reads of a rule: its id and the
+// entries of who may push and merge.
+type ruleLevels struct {
+	ID    int64        `json:"id"`
+	Push  []levelEntry `json:"push_access_levels"`
+	Merge []levelEntry `json:"merge_access_levels"`
+}
+
+type levelEntry struct {
+	ID          int64  `json:"id"`
+	AccessLevel int    `json:"access_level"`
+	UserID      *int64 `json:"user_id"`
+	GroupID     *int64 `json:"group_id"`
+	DeployKeyID *int64 `json:"deploy_key_id"`
+}
+
+func (x spikeRun) ruleLevels(ctx context.Context, rule string) (ruleLevels, error) {
+	r, err := x.c.get(ctx, rule, nil, nil)
+	if err != nil {
+		return ruleLevels{}, err
+	}
+	if r.status != http.StatusOK {
+		return ruleLevels{}, fmt.Errorf("read the rule: status %d", r.status)
+	}
+	var l ruleLevels
+	return l, json.Unmarshal(r.body, &l)
+}
+
+// levels prints a rule's entries as push [..] merge [..], each a role's
+// level or the kind of entry, never an id.
+func (l ruleLevels) levels() string {
+	return "push " + entries(l.Push) + " merge " + entries(l.Merge)
+}
+
+func entries(es []levelEntry) string {
+	var out []string
+	for _, e := range es {
+		switch {
+		case e.UserID != nil:
+			out = append(out, "user")
+		case e.GroupID != nil:
+			out = append(out, "group")
+		case e.DeployKeyID != nil:
+			out = append(out, "deploy key")
+		default:
+			out = append(out, fmt.Sprint(e.AccessLevel))
+		}
+	}
+	return "[" + strings.Join(out, " ") + "]"
+}
+
+// replace is the nested attributes that destroy every entry and add one
+// role's level.
+func replace(es []levelEntry, level int) []any {
+	out := []any{}
+	for _, e := range es {
+		out = append(out, map[string]any{"id": e.ID, "_destroy": true})
+	}
+	return append(out, map[string]any{"access_level": level})
 }
 
 // ------------------------------------------------------------ settle by reading

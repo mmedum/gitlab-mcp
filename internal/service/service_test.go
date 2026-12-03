@@ -539,3 +539,72 @@ func TestBoardListSearchTitles(t *testing.T) {
 		t.Errorf("label list on a board scoped to a milestone titled any = %+v", l)
 	}
 }
+
+func TestUpdateProtectedBranchRefusesWhatItDoesNotChange(t *testing.T) {
+	s, gl := newService(t, gitlabtest.Options{}, config.Config{})
+	forty, user, group := 40, int64(7), true
+	gl.SetProtectedBranch(gitlabtest.ProjectAlpha, gitlab.ProtectedBranch{ID: 3, Name: "stable", Inherited: &group,
+		PushAccessLevels: []gitlab.AccessLevel{{ID: 31, AccessLevel: &forty}}})
+	gl.SetProtectedBranch(gitlabtest.ProjectAlpha, gitlab.ProtectedBranch{ID: 4, Name: "hotfix",
+		PushAccessLevels:  []gitlab.AccessLevel{{ID: 41, AccessLevel: &forty}, {ID: 42, UserID: &user}},
+		MergeAccessLevels: []gitlab.AccessLevel{{ID: 43, AccessLevel: &forty}, {ID: 44, AccessLevel: &forty}}})
+	version := func(name string) string {
+		l, err := s.ListProtectedBranches(t.Context(), gitlabtest.ProjectAlpha, gapi.ListOptions{PerPage: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range l.Rules {
+			if r.Name == name {
+				return r.Version
+			}
+		}
+		t.Fatalf("no rule %q in %v", name, l.Rules)
+		return ""
+	}
+	zero := 0
+	cases := []struct {
+		name, rule string
+		push       *int
+		merge      *int
+		want       gapi.Class
+	}{
+		{"a group's rule", "stable", &zero, nil, gapi.ClassBlocked},
+		{"a list naming a user", "hotfix", &zero, nil, gapi.ClassBlocked},
+	}
+	before := len(gl.Requests())
+	for _, c := range cases {
+		_, err := s.UpdateProtectedBranch(t.Context(), ProtectedBranchRequest{Project: gitlabtest.ProjectAlpha, Name: c.rule,
+			Version: version(c.rule), Push: c.push, Merge: c.merge})
+		if class(err) != c.want {
+			t.Errorf("%s: %v, want [%s]", c.name, err, c.want)
+		}
+	}
+	for _, r := range gl.Requests()[before:] {
+		if r.Method != http.MethodGet {
+			t.Errorf("a refusal sent %s %s", r.Method, r.EscapedPath)
+		}
+	}
+	// The user entry is in push only, so merge changes: of two entries at
+	// the level asked for, one stays and the other goes.
+	out, err := s.UpdateProtectedBranch(t.Context(), ProtectedBranchRequest{Project: gitlabtest.ProjectAlpha, Name: "hotfix",
+		Version: version("hotfix"), Merge: &forty})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := out.Rule.AllowedToMerge; len(got) != 1 || *got[0].AccessLevel != 40 || strings.Join(out.Changed, ",") != "allowed_to_merge" {
+		t.Errorf("merge = %+v, changed %v", got, out.Changed)
+	}
+}
+
+func TestRuleVersionIgnoresEntryOrder(t *testing.T) {
+	forty, zero := 40, 0
+	a := gitlab.ProtectedBranch{Name: "main", PushAccessLevels: []gitlab.AccessLevel{{ID: 1, AccessLevel: &forty}, {ID: 2, AccessLevel: &zero}}}
+	b := gitlab.ProtectedBranch{Name: "main", PushAccessLevels: []gitlab.AccessLevel{{ID: 2, AccessLevel: &zero}, {ID: 1, AccessLevel: &forty}}}
+	if protectedBranchVersion(a) != protectedBranchVersion(b) {
+		t.Errorf("the same entries in another order gave another version")
+	}
+	c := gitlab.ProtectedBranch{Name: "main", PushAccessLevels: []gitlab.AccessLevel{{ID: 1, AccessLevel: &forty}, {ID: 3, AccessLevel: &zero}}}
+	if protectedBranchVersion(a) == protectedBranchVersion(c) {
+		t.Errorf("an entry replaced under the same level kept the version")
+	}
+}

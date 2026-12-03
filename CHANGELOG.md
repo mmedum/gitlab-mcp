@@ -19,6 +19,7 @@ lifted verbatim.
 
 - `get_group` reads a group's visibility, who may create projects in it, and the branch name and protection it gives new projects.
 - `list_protected_branches` lists a project's protected-branch rules: who may push, merge and unprotect, force push, and whether a group sets the rule.
+- `update_protected_branch`, a Ship tool, sets who may push to and merge into a protected branch: no one or maintainers. The branch stays protected.
 
 ## [4.4.0] - 2026-11-18
 

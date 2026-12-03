@@ -440,7 +440,7 @@ func (c *Client) settleRoleRefusal(ctx context.Context, err error) error {
 // refused before anything reaches the network.
 func (c *Client) prepare(ctx context.Context, call Call) (*prepared, error) {
 	switch call.Method {
-	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete:
+	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 	default:
 		return nil, Errf(ClassUnexpected, "unsupported method %q", call.Method)
 	}
@@ -448,8 +448,8 @@ func (c *Client) prepare(ctx context.Context, call Call) (*prepared, error) {
 	if p.name == "" {
 		p.name = "this request"
 	}
-	if call.Once != "" && (call.Method == http.MethodPost || call.Repeatable != "") {
-		return nil, Errf(ClassUnexpected, "%s sets Once with a POST or with Repeatable, which contradict it", p.name)
+	if call.Once != "" && (failsClosed(call.Method) || call.Repeatable != "") {
+		return nil, Errf(ClassUnexpected, "%s sets Once with a POST, a PATCH or Repeatable, which contradict it", p.name)
 	}
 	path, err := fillPath(call.Path, call.Args)
 	if err != nil {
@@ -476,11 +476,18 @@ func (c *Client) prepare(ctx context.Context, call Call) (*prepared, error) {
 	if p.token, err = c.token(ctx); err != nil {
 		return nil, err
 	}
-	// A POST fails closed: it repeats after a failure that may have
-	// followed the write only when its call site says why that is safe.
-	// Another method repeats unless its call site says why it may not.
-	p.repeatable = call.Method != http.MethodPost && call.Once == "" || call.Repeatable != "" || call.ReadOnly != ""
+	// A POST or a PATCH fails closed: it repeats after a failure that may
+	// have followed the write only when its call site says why that is
+	// safe. Another method repeats unless its call site says why it may not.
+	p.repeatable = !failsClosed(call.Method) && call.Once == "" || call.Repeatable != "" || call.ReadOnly != ""
 	return p, nil
+}
+
+// failsClosed reports whether a method does not repeat by default. A
+// GitLab PATCH can add and destroy nested entries, which a repeat would
+// add again or not find.
+func failsClosed(method string) bool {
+	return method == http.MethodPost || method == http.MethodPatch
 }
 
 // send makes the attempts.

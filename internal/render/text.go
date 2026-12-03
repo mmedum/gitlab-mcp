@@ -875,31 +875,43 @@ func ProtectedBranches(l model.ProtectedBranches, _ Boundary) string {
 	fmt.Fprintf(&b, "Protected-branch rules of %s\n", projectLine(l.Project))
 	b.WriteString(listingLine("rules", l.Listing))
 	for _, r := range l.Rules {
-		fmt.Fprintf(&b, "\n- %s", Ident(r.Name))
-		var flags []string
-		for _, f := range []struct {
-			on   bool
-			name string
-		}{{r.Wildcard, "wildcard"}, {r.Inherited != nil && *r.Inherited, "set on a group"}} {
-			if f.on {
-				flags = append(flags, f.name)
-			}
-		}
-		if len(flags) > 0 {
-			fmt.Fprintf(&b, " (%s)", strings.Join(flags, ", "))
-		}
-		fmt.Fprintf(&b, ": push %s; merge %s", accessRules(r.AllowedToPush), accessRules(r.AllowedToMerge))
-		if len(r.AllowedToUnprotect) > 0 {
-			fmt.Fprintf(&b, "; unprotect %s", accessRules(r.AllowedToUnprotect))
-		}
-		fmt.Fprintf(&b, "; force push %s", yesNo(r.AllowForcePush))
-		if r.CodeOwnerApprovalRequired != nil {
-			fmt.Fprintf(&b, "; code owner approval %s", yesNo(*r.CodeOwnerApprovalRequired))
-		}
+		b.WriteString("\n- " + ruleLine(r))
 	}
 	if len(l.Rules) > 0 {
-		b.WriteString("\nThis server commits to no branch a rule covers, whatever the levels allow; code reaches one through a merge request.")
+		b.WriteString("\n" + noCommitLine)
 	}
+	return b.String()
+}
+
+// noCommitLine says what a protected-branch rule means for this server.
+const noCommitLine = "This server commits to no branch a rule covers, whatever the levels allow; code reaches one through a merge request."
+
+// ruleLine is one protected-branch rule: its name, who may push, merge
+// and unprotect, force push, and its version.
+func ruleLine(r model.ProtectedBranch) string {
+	var b strings.Builder
+	b.WriteString(Ident(r.Name))
+	var flags []string
+	for _, f := range []struct {
+		on   bool
+		name string
+	}{{r.Wildcard, "wildcard"}, {r.Inherited != nil && *r.Inherited, "set on a group"}} {
+		if f.on {
+			flags = append(flags, f.name)
+		}
+	}
+	if len(flags) > 0 {
+		fmt.Fprintf(&b, " (%s)", strings.Join(flags, ", "))
+	}
+	fmt.Fprintf(&b, ": push %s; merge %s", accessRules(r.AllowedToPush), accessRules(r.AllowedToMerge))
+	if len(r.AllowedToUnprotect) > 0 {
+		fmt.Fprintf(&b, "; unprotect %s", accessRules(r.AllowedToUnprotect))
+	}
+	fmt.Fprintf(&b, "; force push %s", yesNo(r.AllowForcePush))
+	if r.CodeOwnerApprovalRequired != nil {
+		fmt.Fprintf(&b, "; code owner approval %s", yesNo(*r.CodeOwnerApprovalRequired))
+	}
+	fmt.Fprintf(&b, "; version %s", Ident(r.Version))
 	return b.String()
 }
 

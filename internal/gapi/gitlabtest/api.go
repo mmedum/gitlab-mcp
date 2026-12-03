@@ -175,6 +175,7 @@ func (s *Server) serveProject(w http.ResponseWriter, r *http.Request, p *project
 		s.serveRepository(w, r, p, seg[1:])
 	case get && match(seg, "protected_branches"):
 		writePage(s, w, r, p.protected)
+	case s.serveProtectedBranch(w, r, p, user, seg):
 	case get && (s.serveCI(w, r, p, seg) || s.servePlanning(w, r, p, user, seg) || s.serveToolsetRead(w, r, p, user, seg)):
 	case s.serveProjectWrite(w, r, p, user, seg):
 	default:
