@@ -285,6 +285,72 @@ func Project(p model.Project, bd Boundary) string {
 	return b.String()
 }
 
+// Group renders get_group.
+func Group(g model.Group, bd Boundary) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Group %s (id %d)", Ident(g.FullPath), g.ID)
+	if g.ParentID != nil {
+		fmt.Fprintf(&b, ", in the group with id %d\n", *g.ParentID)
+	} else {
+		b.WriteString(", a top-level group\n")
+	}
+	fmt.Fprintf(&b, "%s, %s. A new project here is at most %s: GitLab lowers a wider visibility to it without an error.\n",
+		Ident(g.WebURL), Ident(g.Visibility), Ident(g.Visibility))
+	fmt.Fprintf(&b, "Who may create projects: %s. ", orNone(Ident(g.ProjectCreationLevel)))
+	if g.DefaultBranch != nil {
+		fmt.Fprintf(&b, "A new project's first branch: %s.\n", Ident(*g.DefaultBranch))
+	} else {
+		b.WriteString("The group sets no name for a new project's first branch.\n")
+	}
+	if d := g.DefaultBranchProtection; d != nil {
+		fmt.Fprintf(&b, "A new project's default branch gets: push %s; merge %s; force push %s; "+
+			"a developer may push the first commit %s; code owner approval %s.\n",
+			accessRules(d.AllowedToPush), accessRules(d.AllowedToMerge), yesNo(d.AllowForcePush), yesNo(d.DeveloperCanInitialPush),
+			yesNo(d.CodeOwnerApprovalRequired))
+	} else {
+		b.WriteString("GitLab did not say what protection a new project's default branch gets.\n")
+	}
+	b.WriteString(bd.Notice() + "\n")
+	fmt.Fprintf(&b, "Name: %s\n", bd.Inline(g.UntrustedName))
+	o := Origin{Kind: "group_description", Project: g.FullPath}
+	b.WriteString(bd.Block(o, g.UntrustedDescription) + "\n")
+	b.WriteString(budgetLine("Description", g.DescriptionBudget))
+	return b.String()
+}
+
+// accessRules names who a protection entry list allows.
+func accessRules(rules []model.AccessRule) string {
+	if len(rules) == 0 {
+		return "nobody listed"
+	}
+	parts := make([]string, 0, len(rules))
+	id := func(p *int64) int64 {
+		if p == nil {
+			return 0
+		}
+		return *p
+	}
+	for _, r := range rules {
+		switch {
+		case r.Kind == "user":
+			parts = append(parts, fmt.Sprintf("user %d", id(r.UserID)))
+		case r.Kind == "group":
+			parts = append(parts, fmt.Sprintf("group %d", id(r.GroupID)))
+		case r.Kind == "deploy_key":
+			parts = append(parts, fmt.Sprintf("deploy key %d", id(r.DeployKeyID)))
+		case r.Role != nil && *r.Role == "no one":
+			parts = append(parts, "no one")
+		case r.Role != nil:
+			parts = append(parts, Ident(*r.Role)+" and above")
+		case r.AccessLevel != nil:
+			parts = append(parts, fmt.Sprintf("access level %d", *r.AccessLevel))
+		default:
+			parts = append(parts, "a role GitLab did not name")
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
 // ------------------------------------------------------ issues and MRs
 
 // ItemList renders search_issues and search_merge_requests. noun is
@@ -799,6 +865,40 @@ func Branches(l model.Branches, bd Boundary) string {
 			fmt.Fprintf(&b, " (%s)", strings.Join(flags, ", "))
 		}
 		fmt.Fprintf(&b, ": head %s at %s, %s", Ident(shortSHA(br.CommitID)), when(br.CommittedAt), bd.Inline(br.UntrustedCommitTitle))
+	}
+	return b.String()
+}
+
+// ProtectedBranches renders list_protected_branches.
+func ProtectedBranches(l model.ProtectedBranches, _ Boundary) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Protected-branch rules of %s\n", projectLine(l.Project))
+	b.WriteString(listingLine("rules", l.Listing))
+	for _, r := range l.Rules {
+		fmt.Fprintf(&b, "\n- %s", Ident(r.Name))
+		var flags []string
+		for _, f := range []struct {
+			on   bool
+			name string
+		}{{r.Wildcard, "wildcard"}, {r.Inherited != nil && *r.Inherited, "set on a group"}} {
+			if f.on {
+				flags = append(flags, f.name)
+			}
+		}
+		if len(flags) > 0 {
+			fmt.Fprintf(&b, " (%s)", strings.Join(flags, ", "))
+		}
+		fmt.Fprintf(&b, ": push %s; merge %s", accessRules(r.AllowedToPush), accessRules(r.AllowedToMerge))
+		if len(r.AllowedToUnprotect) > 0 {
+			fmt.Fprintf(&b, "; unprotect %s", accessRules(r.AllowedToUnprotect))
+		}
+		fmt.Fprintf(&b, "; force push %s", yesNo(r.AllowForcePush))
+		if r.CodeOwnerApprovalRequired != nil {
+			fmt.Fprintf(&b, "; code owner approval %s", yesNo(*r.CodeOwnerApprovalRequired))
+		}
+	}
+	if len(l.Rules) > 0 {
+		b.WriteString("\nThis server commits to no branch a rule covers, whatever the levels allow; code reaches one through a merge request.")
 	}
 	return b.String()
 }

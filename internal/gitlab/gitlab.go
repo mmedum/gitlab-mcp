@@ -534,17 +534,66 @@ type ProtectedBranch struct {
 	Name                      string        `json:"name"`
 	PushAccessLevels          []AccessLevel `json:"push_access_levels"`
 	MergeAccessLevels         []AccessLevel `json:"merge_access_levels"`
+	UnprotectAccessLevels     []AccessLevel `json:"unprotect_access_levels"`
 	AllowForcePush            bool          `json:"allow_force_push"`
 	CodeOwnerApprovalRequired *bool         `json:"code_owner_approval_required"`
+	// Inherited marks a rule set on a group, a paid feature; nil where
+	// GitLab does not send it.
+	Inherited *bool `json:"inherited"`
 }
 
-// AccessLevel is one rule of a protected branch.
+// AccessLevel is one rule of a protected branch: a role, or on a paid
+// plan a user, a group or a deploy key.
 type AccessLevel struct {
 	ID                     int64  `json:"id"`
 	AccessLevel            *int   `json:"access_level"`
 	AccessLevelDescription string `json:"access_level_description"`
 	UserID                 *int64 `json:"user_id"`
 	GroupID                *int64 `json:"group_id"`
+	DeployKeyID            *int64 `json:"deploy_key_id"`
+}
+
+// Group is GET /groups/:id with with_projects=false.
+//
+// Secret fields (runners_token and the rest) are never declared, so they
+// are never decoded.
+type Group struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Path        string `json:"path"`
+	FullPath    string `json:"full_path"`
+	Description string `json:"description"`
+	Visibility  string `json:"visibility"`
+	WebURL      string `json:"web_url"`
+	ParentID    *int64 `json:"parent_id"`
+	// ProjectCreationLevel is who may create projects in the group:
+	// noone, owner, maintainer, developer or administrator.
+	ProjectCreationLevel string `json:"project_creation_level"`
+	// DefaultBranch is the name a new project's first branch takes; empty
+	// when the group sets none.
+	DefaultBranch string `json:"default_branch"`
+	// DefaultBranchProtectionDefaults is the protection a new project's
+	// default branch gets: the group's own setting, or the instance's when
+	// the group has none (Namespace#default_branch_protection_settings in
+	// app/models/namespace.rb at v19.5.6-ee). GitLab exposes it, with visibility and
+	// project_creation_level, to anyone who may read the group: no
+	// condition guards them in lib/api/entities/group.rb (v19.5.6-ee).
+	// https://docs.gitlab.com/api/groups/
+	DefaultBranchProtectionDefaults *BranchProtectionDefaults `json:"default_branch_protection_defaults"`
+}
+
+// BranchProtectionDefaults is a group's default_branch_protection_defaults.
+// Every key is optional in GitLab's schema
+// (app/validators/json_schemas/default_branch_protection_defaults.json,
+// v19.5.6-ee).
+//
+// An entry is a role or a group: access_level or group_id.
+type BranchProtectionDefaults struct {
+	AllowedToPush             []AccessLevel `json:"allowed_to_push"`
+	AllowedToMerge            []AccessLevel `json:"allowed_to_merge"`
+	AllowForcePush            bool          `json:"allow_force_push"`
+	DeveloperCanInitialPush   bool          `json:"developer_can_initial_push"`
+	CodeOwnerApprovalRequired bool          `json:"code_owner_approval_required"`
 }
 
 // Compare is GET /projects/:id/repository/compare. GitLab returns every

@@ -214,6 +214,49 @@ type Project struct {
 	MergeTrainsSkipTrainAllowed *bool `json:"merge_trains_skip_train_allowed" jsonschema:"Whether a person may merge immediately without restarting the train. merge_merge_request never skips the train either way; null where the plan has no merge trains"`
 }
 
+// Group is get_group's result.
+type Group struct {
+	ID       int64  `json:"id"`
+	FullPath string `json:"full_path"`
+	WebURL   string `json:"web_url"`
+	ParentID *int64 `json:"parent_id" jsonschema:"The parent group's id; null for a top-level group"`
+	// Visibility also bounds the projects in the group: Projects::CreateService
+	// lowers a wider visibility to the namespace's without an error
+	// (app/services/projects/create_service.rb at v19.5.6-ee). No live step
+	// creates a project, so none checks it.
+	// https://gitlab.com/gitlab-org/gitlab/-/blob/v19.5.6-ee/app/services/projects/create_service.rb
+	Visibility string `json:"visibility" jsonschema:"private, internal or public. A new project in the group is at most this visible: GitLab lowers a wider visibility to it on create, without an error"`
+	// ProjectCreationLevel is GitLab's own word.
+	ProjectCreationLevel string  `json:"project_creation_level" jsonschema:"Who may create projects in the group: noone, owner, maintainer, developer or administrator"`
+	DefaultBranch        *string `json:"default_branch" jsonschema:"The name a new project's first branch takes; null when the group sets none and GitLab's default applies"`
+	// DefaultBranchProtection is null when GitLab does not send it.
+	DefaultBranchProtection *BranchProtectionDefaults `json:"default_branch_protection" jsonschema:"The protection a new project's default branch gets; null when GitLab did not say"`
+	UntrustedName           string                    `json:"untrusted_name"`
+	UntrustedDescription    string                    `json:"untrusted_description"`
+	DescriptionBudget       Budget                    `json:"description_budget"`
+}
+
+// BranchProtectionDefaults is the protection a group gives a new
+// project's default branch.
+type BranchProtectionDefaults struct {
+	AllowedToPush             []AccessRule `json:"allowed_to_push"`
+	AllowedToMerge            []AccessRule `json:"allowed_to_merge"`
+	AllowForcePush            bool         `json:"allow_force_push"`
+	DeveloperCanInitialPush   bool         `json:"developer_can_initial_push" jsonschema:"Whether a developer may push the first commit to the new project's default branch"`
+	CodeOwnerApprovalRequired bool         `json:"code_owner_approval_required"`
+}
+
+// AccessRule is one entry of who may push, merge or unprotect: a role,
+// or on a paid plan a user, a group or a deploy key.
+type AccessRule struct {
+	Kind        string  `json:"kind" jsonschema:"role, user, group or deploy_key"`
+	AccessLevel *int    `json:"access_level" jsonschema:"For a role: 0 no one, 30 developers and maintainers, 40 maintainers, 60 administrators"`
+	Role        *string `json:"role" jsonschema:"For a role, its name: no one, developer, maintainer or admin, each including the roles above it"`
+	UserID      *int64  `json:"user_id"`
+	GroupID     *int64  `json:"group_id"`
+	DeployKeyID *int64  `json:"deploy_key_id"`
+}
+
 // ---------------------------------------------------------------- issues
 
 // ItemRow is one row of search_issues or search_merge_requests.
@@ -572,6 +615,26 @@ type Branches struct {
 	Project  ProjectRef `json:"project"`
 	Branches []Branch   `json:"branches"`
 	Listing  Listing    `json:"listing"`
+}
+
+// ProtectedBranches is list_protected_branches' result.
+type ProtectedBranches struct {
+	Project ProjectRef        `json:"project"`
+	Rules   []ProtectedBranch `json:"rules"`
+	Listing Listing           `json:"listing"`
+}
+
+// ProtectedBranch is one protected-branch rule.
+type ProtectedBranch struct {
+	ID                        int64        `json:"id"`
+	Name                      string       `json:"name" jsonschema:"A branch name, or a wildcard such as release/* whose * matches any characters, slashes included"`
+	Wildcard                  bool         `json:"wildcard"`
+	AllowedToPush             []AccessRule `json:"allowed_to_push"`
+	AllowedToMerge            []AccessRule `json:"allowed_to_merge"`
+	AllowedToUnprotect        []AccessRule `json:"allowed_to_unprotect" jsonschema:"Empty where GitLab does not send it"`
+	AllowForcePush            bool         `json:"allow_force_push"`
+	CodeOwnerApprovalRequired *bool        `json:"code_owner_approval_required" jsonschema:"Null where the plan has no code owner approval"`
+	Inherited                 *bool        `json:"inherited" jsonschema:"Whether the rule is set on a group rather than the project; null where GitLab does not say"`
 }
 
 // CommitRow is one row of list_commits.

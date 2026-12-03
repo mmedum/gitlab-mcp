@@ -26,6 +26,7 @@ var (
 func intp(n int) *int       { return &n }
 func strp(s string) *string { return &s }
 func boolp(b bool) *bool    { return &b }
+func int64p(n int64) *int64 { return &n }
 func tp(t time.Time) *time.Time {
 	return &t
 }
@@ -73,6 +74,15 @@ func TestGoldens(t *testing.T) {
 			Topics: []string{"example"}, OpenIssues: intp(4), CreatedAt: t0, Namespace: "example-group", NamespaceKind: "group",
 			UntrustedName: "Alpha", UntrustedDescription: "A generated project.",
 			DescriptionBudget: model.Budget{BudgetChars: 20000, TotalChars: 20, ShownChars: 20}}, bd),
+		"group": Group(model.Group{ID: 1001, FullPath: "example-group/sub", WebURL: "https://gitlab.example.com/groups/example-group/sub",
+			ParentID: int64p(1000), Visibility: "private", ProjectCreationLevel: "developer",
+			DefaultBranchProtection: &model.BranchProtectionDefaults{
+				AllowedToPush:  []model.AccessRule{{Kind: "role", AccessLevel: intp(0), Role: strp("no one")}},
+				AllowedToMerge: []model.AccessRule{{Kind: "role", AccessLevel: intp(40), Role: strp("maintainer")}}, DeveloperCanInitialPush: true},
+			UntrustedName: "Sub", UntrustedDescription: "A generated group.",
+			DescriptionBudget: model.Budget{BudgetChars: 20000, TotalChars: 18, ShownChars: 18}}, bd),
+		"group_bare": Group(model.Group{ID: 1000, FullPath: "example-group", WebURL: "https://gitlab.example.com/groups/example-group",
+			Visibility: "public", ProjectCreationLevel: "maintainer", DefaultBranch: strp("trunk"), UntrustedName: "Example Group"}, bd),
 		"item_list": ItemList(model.ItemList{Items: []model.ItemRow{{Project: alpha, IID: 12,
 			Reference: "example-group/alpha#12", State: "opened", Author: "bob", Labels: []string{"bug"}, CreatedAt: t0,
 			UpdatedAt: t1, UntrustedTitle: "Crash on start"}}, Listing: model.Listing{Returned: 1, Complete: true, Total: intp(1)}},
@@ -172,6 +182,17 @@ func TestGoldens(t *testing.T) {
 		"branches": Branches(model.Branches{Project: alpha, Branches: []model.Branch{{Name: "main", Default: true,
 			Protected: true, CanPush: true, CommitID: "1234567890abcdef", CommittedAt: t0, UntrustedCommitTitle: "Update"}},
 			Listing: model.Listing{Returned: 1, Complete: true, Total: intp(1)}}, bd),
+		"protected_branches": ProtectedBranches(model.ProtectedBranches{Project: alpha, Rules: []model.ProtectedBranch{
+			{ID: 1, Name: "main", AllowedToPush: []model.AccessRule{{Kind: "role", AccessLevel: intp(40), Role: strp("maintainer")}},
+				AllowedToMerge:            []model.AccessRule{{Kind: "role", AccessLevel: intp(30), Role: strp("developer")}},
+				AllowedToUnprotect:        []model.AccessRule{{Kind: "role", AccessLevel: intp(40), Role: strp("maintainer")}},
+				CodeOwnerApprovalRequired: boolp(false), Inherited: boolp(false)},
+			{ID: 2, Name: "release/*", Wildcard: true, AllowedToPush: []model.AccessRule{},
+				AllowedToMerge: []model.AccessRule{{Kind: "user", UserID: int64p(7)},
+					{Kind: "role", AccessLevel: intp(50)}}, AllowForcePush: true, Inherited: boolp(true)}},
+			Listing: model.Listing{Returned: 2, Complete: true, Total: intp(2)}}, bd),
+		"protected_branches_none": ProtectedBranches(model.ProtectedBranches{Project: alpha, Rules: []model.ProtectedBranch{},
+			Listing: model.Listing{Returned: 0, Complete: true, Total: intp(0)}}, bd),
 		"commits": Commits(model.Commits{Project: alpha, Commits: []model.CommitRow{{ID: "1234567890abcdef",
 			AuthorName: "Alice Example", CommittedAt: t0, Parents: 2, UntrustedTitle: "Merge branch"}},
 			Listing: model.Listing{Returned: 1, Complete: true}}, bd),

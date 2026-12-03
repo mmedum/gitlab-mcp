@@ -15,6 +15,11 @@ lifted verbatim.
 
 ## [Unreleased]
 
+### Added
+
+- `get_group` reads a group's visibility, who may create projects in it, and the branch name and protection it gives new projects.
+- `list_protected_branches` lists a project's protected-branch rules: who may push, merge and unprotect, force push, and whether a group sets the rule.
+
 ## [4.4.0] - 2026-11-18
 
 ### Added

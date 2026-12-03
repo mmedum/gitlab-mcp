@@ -29,7 +29,7 @@ func TestGetMe(t *testing.T) {
 		"instance.edition":          "Community",
 		"instance.known":            true,
 		"token.kind":                "oauth",
-		"registered.tools":          float64(66),
+		"registered.tools":          float64(68),
 		"registered.read_only":      false,
 		"write_namespaces.confined": false,
 	} {
@@ -122,6 +122,63 @@ func TestSearchProjectsPagesToCompletion(t *testing.T) {
 	_, mine := h.ok("search_projects", nil)
 	if get(mine, "listing", "returned") != float64(2) {
 		t.Errorf("member projects = %v, want 2", get(mine, "listing"))
+	}
+}
+
+// TestGetGroup: a group's settings for new projects, read by a member;
+// a private group a user cannot read is [not_found].
+func TestGetGroup(t *testing.T) {
+	h := newHarness(t, harnessOptions{})
+	h.gl.SetGroupPrivate(gitlabtest.GroupSub)
+	text, out := h.ok("get_group", map[string]any{"group": gitlabtest.GroupSub})
+	for _, c := range []struct {
+		path []any
+		want any
+	}{
+		{[]any{"full_path"}, "example-group/sub"},
+		{[]any{"parent_id"}, float64(3001)},
+		{[]any{"visibility"}, "private"},
+		{[]any{"project_creation_level"}, "developer"},
+		{[]any{"default_branch"}, nil},
+		{[]any{"default_branch_protection", "allowed_to_push", 0, "role"}, "maintainer"},
+		{[]any{"default_branch_protection", "allowed_to_merge", 0, "access_level"}, float64(40)},
+		{[]any{"default_branch_protection", "developer_can_initial_push"}, false},
+		{[]any{"untrusted_name"}, "Sub"},
+	} {
+		if got := get(out, c.path...); got != c.want {
+			t.Errorf("%v = %v, want %v", c.path, got, c.want)
+		}
+	}
+	for _, s := range []string{
+		"A new project here is at most private: GitLab lowers a wider visibility to it without an error.",
+		"push maintainer and above; merge maintainer and above; force push no",
+	} {
+		if !strings.Contains(text, s) {
+			t.Errorf("text lacks %q:\n%s", s, text)
+		}
+	}
+	// dave is in no project under the private subgroup.
+	dave := newHarness(t, harnessOptions{over: h.gl, token: func(gl *gitlabtest.Server) string { return gl.TokenFor("dave", "api") }})
+	dave.fails("get_group", map[string]any{"group": gitlabtest.GroupSub}, "not_found")
+	dave.ok("get_group", map[string]any{"group": gitlabtest.GroupTop})
+}
+
+// TestListProtectedBranches: each rule with its roles, and wildcards
+// marked.
+func TestListProtectedBranches(t *testing.T) {
+	h := newHarness(t, harnessOptions{})
+	text, out := h.ok("list_protected_branches", map[string]any{"project": gitlabtest.ProjectAlpha})
+	if column(out, "rules", "name") != "main,release/*" || column(out, "rules", "wildcard") != "false,true" ||
+		get(out, "listing", "complete") != true {
+		t.Errorf("rules = %v", get(out, "rules"))
+	}
+	if get(out, "rules", 0, "allowed_to_push", 0, "kind") != "role" || get(out, "rules", 0, "allowed_to_push", 0, "role") != "maintainer" ||
+		get(out, "rules", 1, "allowed_to_merge", 0, "access_level") != float64(40) {
+		t.Errorf("access = %v", get(out, "rules"))
+	}
+	if !strings.Contains(text, "- release/* (wildcard): push maintainer and above; merge maintainer and above; force push no") ||
+		!strings.Contains(text, "This server commits to no branch a rule covers") {
+		t.Errorf("text:\n%s", text)
 	}
 }
 
@@ -829,11 +886,11 @@ func TestSurfaceCounts(t *testing.T) {
 		cfg  config.Config
 		want int
 	}{
-		{"default", config.Config{}, 66},
-		{"read-only", config.Config{ReadOnly: true}, 39},
-		{"ship and destructive", config.Config{EnableShip: true, EnableDestructive: true}, 82},
-		{"every toolset, read-only", config.Config{ReadOnly: true, Toolsets: config.Toolsets}, 51},
-		{"full", FullSurface(config.Config{}), 108},
+		{"default", config.Config{}, 68},
+		{"read-only", config.Config{ReadOnly: true}, 41},
+		{"ship and destructive", config.Config{EnableShip: true, EnableDestructive: true}, 84},
+		{"every toolset, read-only", config.Config{ReadOnly: true, Toolsets: config.Toolsets}, 53},
+		{"full", FullSurface(config.Config{}), 110},
 	}
 	for _, c := range cases {
 		if got := len(Surface(c.cfg, nil)); got != c.want {

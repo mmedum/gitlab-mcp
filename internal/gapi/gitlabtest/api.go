@@ -54,8 +54,8 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request, rest string) {
 		s.markTodoDone(w, user, seg[1])
 	case get && len(seg) >= 3 && seg[0] == "groups" && seg[2] == "epics":
 		s.serveEpics(w, r, seg[1], seg[3:])
-	case get && len(seg) == 3 && seg[0] == "groups":
-		s.serveGroup(w, r, user, seg[1], seg[2])
+	case get && (len(seg) == 2 || len(seg) == 3) && seg[0] == "groups":
+		s.serveGroup(w, r, user, seg[1], seg[2:])
 	case len(seg) >= 2 && seg[0] == "projects":
 		p, done := s.projectFor(w, r, seg[1], user)
 		if done {
@@ -102,13 +102,48 @@ func match(seg []string, want ...string) bool {
 	return true
 }
 
-func (s *Server) serveGroup(w http.ResponseWriter, r *http.Request, user, id, what string) {
+// groupJSON is GET /groups/:id as a reader sees it: the projects come
+// along unless with_projects is false. The protection defaults are
+// GitLab's own: Maintainers push and merge.
+func (s *Server) groupJSON(r *http.Request, user string, g *group) map[string]any {
+	visibility := "public"
+	if g.private {
+		visibility = "private"
+	}
+	var parent *int64
+	if g.parentID != 0 {
+		parent = &g.parentID
+	}
+	level := maintainerAccess
+	maintainers := []gitlab.AccessLevel{{AccessLevel: &level}}
+	extra := map[string]any{"full_name": g.name, "subgroup_creation_level": "maintainer", "default_branch_protection": 2,
+		"runners_token": "never-decoded"}
+	if r.URL.Query().Get("with_projects") != "false" {
+		rows := s.groupProjects(user, g, false)
+		projects := make([]map[string]any, 0, len(rows))
+		for _, p := range rows {
+			projects = append(projects, s.projectJSON(p))
+		}
+		extra["projects"] = projects
+	}
+	return withExtra(gitlab.Group{ID: g.id, Name: g.name, Path: g.path[strings.LastIndex(g.path, "/")+1:], FullPath: g.path,
+		Description: "A generated group.", Visibility: visibility, WebURL: s.URL + "/groups/" + g.path, ParentID: parent,
+		ProjectCreationLevel:            "developer",
+		DefaultBranchProtectionDefaults: &gitlab.BranchProtectionDefaults{AllowedToPush: maintainers, AllowedToMerge: maintainers}},
+		extra)
+}
+
+func (s *Server) serveGroup(w http.ResponseWriter, r *http.Request, user, id string, rest []string) {
 	g := s.findGroup(id)
-	if g == nil {
+	if g == nil || len(rest) == 0 && !s.groupReadable(g.id, user) {
 		message(w, http.StatusNotFound, "404 Group Not Found")
 		return
 	}
-	switch what {
+	if len(rest) == 0 {
+		writeJSON(w, http.StatusOK, s.groupJSON(r, user, g))
+		return
+	}
+	switch what := rest[0]; what {
 	case "projects":
 		s.listProjects(w, r, user, g)
 	case "issues":

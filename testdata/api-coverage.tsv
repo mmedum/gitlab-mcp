@@ -43,7 +43,7 @@ GET /projects/{id}/repository/branches	used	1	Client.ListBranches: list_branches
 GET /projects/{id}/repository/commits	used	1	Client.ListCommits: list_commits
 GET /projects/{id}/repository/commits/{sha}	used	1	Client.GetCommit: get_commit
 GET /projects/{id}/repository/commits/{sha}/diff	used	1	Client.GetCommitDiff: get_commit's per-file diffs
-GET /projects/{id}/protected_branches	used	1	Client.ListProtectedBranches: create_commit's protected-branch guard reads it
+GET /projects/{id}/protected_branches	used	1	Client.ListProtectedBranches: list_protected_branches, and the protected-branch guard of create_commit and create_branch
 
 # Reads: reviews, CI, search, planning and people
 GET /projects/{id}/merge_requests/{merge_request_iid}/diffs	used	1	Client.ListMergeRequestDiffs: list_mr_files counts each file's lines, and get_mr_diff shows the diffs
@@ -176,7 +176,7 @@ POST /groups/{id}/transfer_to_organization	written-off	1	experiment: not a stabl
 * /projects/{id}/share*	written-off	2	sharing a project with a group: administration (D-11)
 * /groups/{id}/share*	written-off	2	sharing a group with another group: administration (D-11)
 GET /groups	deferred	1	a navigation read no tool needs yet; search_projects, get_project and list_members cover the tasks
-GET /groups/{id}	deferred	1	a navigation read no tool needs yet; search_projects, get_project and list_members cover the tasks
+GET /groups/{id}	used	1	Client.GetGroup: get_group, with with_projects=false; its visibility bounds a new project's
 GET /groups/{id}/subgroups	deferred	1	a navigation read no tool needs yet; search_projects, get_project and list_members cover the tasks
 GET /groups/{id}/descendant_groups	deferred	1	a navigation read no tool needs yet; search_projects, get_project and list_members cover the tasks
 GET /groups/{id}/groups/shared	deferred	1	a navigation read no tool needs yet; search_projects, get_project and list_members cover the tasks
@@ -388,7 +388,7 @@ GET /projects/{id}/repository/tags/{tag_name}/signature	deferred	1	a tag's signa
 
 # Protected branches and tags: read by the create_commit and create_tag guards;
 # every write written off
-GET /projects/{id}/protected_branches/{name}	deferred	1	one rule; the guard reads the list, wildcards included
+GET /projects/{id}/protected_branches/{name}	deferred	1	one rule; list_protected_branches and the guard read the list, wildcards included
 POST /projects/{id}/protected_branches	written-off	1	a branch protection change: written off, not gated (D-96)
 PATCH /projects/{id}/protected_branches/{name}	written-off	1	a branch protection change: written off, not gated (D-96)
 DELETE /projects/{id}/protected_branches/{name}	written-off	1	a branch protection change: written off, not gated (D-96)

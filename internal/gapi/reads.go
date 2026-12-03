@@ -90,6 +90,15 @@ func (c *Client) GetProject(ctx context.Context, p Project) (*gitlab.Project, er
 	return &out, err
 }
 
+// GetGroup reads one group without its projects, which GitLab includes
+// by default, up to 100 (lib/api/groups.rb, v19.5.6-ee).
+func (c *Client) GetGroup(ctx context.Context, g Group) (*gitlab.Group, error) {
+	var out gitlab.Group
+	err := c.Do(ctx, Call{Method: "GET", Path: "groups/{}", Args: []string{g.segment()},
+		Query: url.Values{"with_projects": {"false"}}, Name: "get_group"}, &out)
+	return &out, err
+}
+
 // ProjectQuery filters SearchProjects.
 type ProjectQuery struct {
 	// Group limits the search to one group; zero searches everything the

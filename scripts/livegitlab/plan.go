@@ -170,6 +170,8 @@ func readItemsAndCode(s scratch) []step {
 		{name: "a project is read by its numeric id", tool: "get_project", args: map[string]any{"project": s.ID}},
 		{name: "a project is read by its URL", tool: "get_project", args: map[string]any{"project": s.WebURL}},
 		{name: "a project is read from an offset", tool: "get_project", args: map[string]any{"project": s.ID, "offset": 10}},
+		{name: "the run's subgroup is read with its defaults for new projects", tool: "get_group", args: map[string]any{"group": s.GroupPath}},
+		{name: "the run's subgroup is read by its id from an offset", tool: "get_group", args: map[string]any{"group": s.GroupID, "offset": 3}},
 
 		{name: "a project's issues are filtered and paged", tool: "search_issues", args: map[string]any{"project": p, "state": "opened", "labels": []any{s.Label},
 			"author": s.User, "search": s.Name, "order_by": "created_at", "sort": "asc", "max": 1,
@@ -207,6 +209,8 @@ func readItemsAndCode(s scratch) []step {
 		{name: "one directory of the tree is listed", tool: "list_tree", args: map[string]any{"project": p, "path": "notes"}},
 		{name: "branches page one at a time", tool: "list_branches", args: map[string]any{"project": p, "max": 1}, paged: true},
 		{name: "branches are searched by name", tool: "list_branches", args: map[string]any{"project": p, "search": "feature"}},
+		{name: "protected-branch rules page, the run's wildcard rule among them", tool: "list_protected_branches", args: map[string]any{"project": p, "max": 1},
+			paged: true},
 		{name: "a branch's commits page between two dates", tool: "list_commits", args: map[string]any{"project": p, "ref": s.Feature, "max": 1, "first_parent": true,
 			"since": yesterday, "until": tomorrow}, paged: true},
 		{name: "a file's commits are listed by author", tool: "list_commits", args: map[string]any{"project": p, "path": s.File, "author": s.User}},
@@ -1169,8 +1173,8 @@ func confined(st step, s scratch) error {
 				return fmt.Errorf("%s: project %v is not the scratch project", st.tool, v)
 			}
 		case "group":
-			if epicTools[st.tool] && v == s.GroupPath {
-				continue
+			if subgroupTools[st.tool] {
+				continue // subgroupRule checks it
 			}
 			if v != s.Namespace || st.args["search"] != s.Name {
 				return fmt.Errorf("%s: a group search must be the run's namespace and carry the run's word", st.tool)
@@ -1199,8 +1203,9 @@ func confined(st step, s scratch) error {
 	return rule(st, s)
 }
 
-// epicTools read the epics the run seeded in its own subgroup.
-var epicTools = map[string]bool{"search_epics": true, "get_epic": true}
+// subgroupTools read the run's own subgroup: the epics seeded in it, and
+// its settings.
+var subgroupTools = map[string]bool{"search_epics": true, "get_epic": true, "get_group": true}
 
 // secondProjectReads may name the run's second project, which only they
 // and move_issue's target reach: it is there for its dotted, nested path.
@@ -1295,7 +1300,7 @@ var rules = map[string]rule{
 func init() {
 	for _, tool := range []string{"get_project", "get_issue", "list_discussions", "get_merge_request", "list_mr_files",
 		"get_mr_diff", "list_mr_commits", "list_mr_versions", "compare_mr_versions", "list_review_comments", "get_file", "list_tree", "list_branches", "list_commits",
-		"get_commit", "compare_refs", "list_tags", "list_pipelines", "get_pipeline", "list_jobs", "get_job_log", "get_test_report",
+		"get_commit", "compare_refs", "list_tags", "list_protected_branches", "list_pipelines", "get_pipeline", "list_jobs", "get_job_log", "get_test_report",
 		"lint_ci", "list_item_events", "list_boards", "list_todos", "add_todo", "subscribe", "react", "create_issue", "update_issue", "add_comment", "update_comment", "resolve_discussion", "add_review_comment",
 		"delete_review_comment", "update_review_comment", "publish_review_comment", "submit_review", "create_merge_request", "update_merge_request", "track_time", "create_branch",
 		"create_commit",
@@ -1311,14 +1316,14 @@ func init() {
 		"create_tag", "delete_tag"} {
 		rules[tool] = inProject
 	}
-	for tool := range epicTools {
-		rules[tool] = epicRule
+	for tool := range subgroupTools {
+		rules[tool] = subgroupRule
 	}
 }
 
-// epicRule: the epics read are the run's subgroup's.
-func epicRule(st step, s scratch) error {
-	if st.args["group"] != s.GroupPath {
+// subgroupRule: the group read is the run's subgroup, by path or id.
+func subgroupRule(st step, s scratch) error {
+	if g := st.args["group"]; g != s.GroupPath && g != s.GroupID {
 		return fmt.Errorf("%s: the group is the run's subgroup", st.tool)
 	}
 	return nil

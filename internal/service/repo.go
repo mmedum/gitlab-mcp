@@ -96,6 +96,71 @@ func (s *Service) ListBranches(ctx context.Context, raw, search string, opts gap
 	return out, nil
 }
 
+// ListProtectedBranches lists a project's protected-branch rules, with
+// who may push, merge and unprotect under each.
+func (s *Service) ListProtectedBranches(ctx context.Context, raw string, opts gapi.ListOptions) (model.ProtectedBranches, error) {
+	p, ref, err := s.project(ctx, raw)
+	if err != nil {
+		return model.ProtectedBranches{}, err
+	}
+	rows, page, err := s.client.ListProtectedBranches(ctx, p, opts)
+	if err != nil {
+		return model.ProtectedBranches{}, err
+	}
+	out := model.ProtectedBranches{Project: ref, Rules: make([]model.ProtectedBranch, 0, len(rows)), Listing: listing(len(rows), page)}
+	for _, r := range rows {
+		out.Rules = append(out.Rules, protectedBranchRow(r))
+	}
+	return out, nil
+}
+
+func protectedBranchRow(r gitlab.ProtectedBranch) model.ProtectedBranch {
+	return model.ProtectedBranch{ID: r.ID, Name: r.Name, Wildcard: strings.Contains(r.Name, "*"),
+		AllowedToPush: accessRules(r.PushAccessLevels), AllowedToMerge: accessRules(r.MergeAccessLevels),
+		AllowedToUnprotect: accessRules(r.UnprotectAccessLevels), AllowForcePush: r.AllowForcePush,
+		CodeOwnerApprovalRequired: r.CodeOwnerApprovalRequired, Inherited: r.Inherited}
+}
+
+// accessRules reads the entries of a protection rule, or of a group's
+// default protection.
+func accessRules(rows []gitlab.AccessLevel) []model.AccessRule {
+	out := make([]model.AccessRule, 0, len(rows))
+	for _, a := range rows {
+		out = append(out, accessRule(a))
+	}
+	return out
+}
+
+// accessRule reads one entry of a protection rule. A role is named only
+// at a level GitLab allows there: 0 is no one, and 30, 40 and 60 take
+// the names list_members gives them.
+func accessRule(a gitlab.AccessLevel) model.AccessRule {
+	out := model.AccessRule{UserID: a.UserID, GroupID: a.GroupID, DeployKeyID: a.DeployKeyID}
+	switch {
+	case a.UserID != nil:
+		out.Kind = "user"
+	case a.GroupID != nil:
+		out.Kind = "group"
+	case a.DeployKeyID != nil:
+		out.Kind = "deploy_key"
+	default:
+		out.Kind = "role"
+		out.AccessLevel = a.AccessLevel
+		if a.AccessLevel == nil {
+			break
+		}
+		switch level := *a.AccessLevel; level {
+		case 0:
+			name := "no one"
+			out.Role = &name
+		case 30, 40, 60:
+			name := roles[level]
+			out.Role = &name
+		}
+	}
+	return out
+}
+
 // ListCommits lists commits reachable from a ref.
 func (s *Service) ListCommits(ctx context.Context, raw string, q gapi.CommitQuery, opts gapi.ListOptions) (model.Commits, error) {
 	p, ref, err := s.project(ctx, raw)

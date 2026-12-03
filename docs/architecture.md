@@ -788,7 +788,8 @@ Out of scope are instance and group settings, users, runners, project
 settings, access tokens, deploy keys and tokens, the members' SSH keys
 and tokens in a group's credentials inventory, webhooks, integrations
 and audit events. `testdata/api-coverage.tsv` writes each group off with
-its reason.
+its reason. Reading a group's settings for new projects is
+in scope, through `get_group`; changing them is not.
 
 The reason is reach. An assistant persuaded by content can do whatever
 its tools allow, and administration turns one persuaded call into a
@@ -1328,7 +1329,9 @@ across infrastructure and people, and planning changes labels and
 milestones every issue shares and reads Premium epics and iterations. A read joins the default when it answers
 a question a default tool acts on. `list_boards` did, beside
 `list_labels` and `list_milestones`, since a board's columns are read
-with `search_issues`.
+with `search_issues`. `list_protected_branches` did, since it says why
+`create_commit` refuses a branch, and so did `get_group`, since a
+group's visibility bounds every project created in it.
 
 The server instructions name each toolset that is off and what it would
 add.
