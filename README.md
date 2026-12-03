@@ -154,6 +154,7 @@ Non-goals:
 | `rebase_merge_request` | Rebase a merge request's source branch, from the head you reviewed (Ship) |
 | `move_issue` | Move an issue to another project, never to one more people can see (Ship) |
 | `update_protected_branch` | Set who may push to and merge into a protected branch: no one or maintainers; it stays protected (Ship) |
+| `create_project` | Create an empty private or internal project in a group `GITLAB_MCP_WRITE_NAMESPACES` lists, to push a local repository to (Ship; registered only when that setting is set) |
 | `run_pipeline` | Run a pipeline for a ref, with variables whose values are never shown (Ship) |
 | `run_merge_request_pipeline` | Run a merge request's pipeline, merged results or detached as GitLab picks; not for a fork's merge request (Ship) |
 | `retry_pipeline` | Retry a pipeline's failed and canceled jobs (Ship) |
@@ -308,7 +309,7 @@ example, the writes that ship, publish, upload or delete:
       "mcp__gitlab__apply_suggestions", "mcp__gitlab__run_pipeline",
       "mcp__gitlab__run_merge_request_pipeline", "mcp__gitlab__play_job",
       "mcp__gitlab__create_release", "mcp__gitlab__create_tag", "mcp__gitlab__move_issue",
-      "mcp__gitlab__update_protected_branch",
+      "mcp__gitlab__update_protected_branch", "mcp__gitlab__create_project",
       "mcp__gitlab__upload_file",
       "mcp__gitlab__delete_branch", "mcp__gitlab__delete_comment",
       "mcp__gitlab__delete_wiki_page", "mcp__gitlab__delete_label",

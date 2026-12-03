@@ -282,3 +282,21 @@ func (c *Client) UpdateProtectedBranch(ctx context.Context, p Project, name stri
 		Name: "update_protected_branch"}, &out)
 	return &out, err
 }
+
+// ProjectCreate is POST /projects: an empty project in a group.
+type ProjectCreate struct {
+	Name                 string `json:"name"`
+	Path                 string `json:"path"`
+	NamespaceID          int64  `json:"namespace_id"`
+	Visibility           string `json:"visibility"`
+	Description          string `json:"description,omitempty"`
+	InitializeWithReadme bool   `json:"initialize_with_readme"`
+	DefaultBranch        string `json:"default_branch,omitempty"`
+}
+
+// CreateProject makes a project. It is a POST, so it is never repeated.
+func (c *Client) CreateProject(ctx context.Context, in ProjectCreate) (*gitlab.Project, error) {
+	var out gitlab.Project
+	err := c.Do(ctx, Call{Method: "POST", Path: "projects", Body: in, Name: "create_project"}, &out)
+	return &out, err
+}

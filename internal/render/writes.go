@@ -451,3 +451,28 @@ func ProtectedBranchWrite(w model.ProtectedBranchWrite, _ Boundary) string {
 	b.WriteString("\n" + noCommitLine)
 	return b.String()
 }
+
+// ProjectCreate renders create_project's result.
+func ProjectCreate(w model.ProjectCreate, _ Boundary) string {
+	var b strings.Builder
+	writeHead(&b, "Created the project.", w.Write)
+	fmt.Fprintf(&b, "\nGroup: %s, %s.", Ident(w.Group), w.GroupVisibility)
+	is, has := "is", "has"
+	if w.DryRun {
+		is, has = "would be", "would have"
+		fmt.Fprintf(&b, "\nProject: %s would be %s.", Ident(w.PathWithNamespace), visibility(w.Visibility))
+	} else {
+		fmt.Fprintf(&b, "\n%s\nClone over SSH: %s\nClone over HTTPS: %s", Ident(w.WebURL), Ident(w.SSHURLToRepo), Ident(w.HTTPURLToRepo))
+	}
+	branch := "the group's or the instance's default"
+	if w.DefaultBranch != "" {
+		branch = Ident(w.DefaultBranch)
+	}
+	fmt.Fprintf(&b, "\nDefault branch: %s.", branch)
+	if w.EmptyRepo {
+		fmt.Fprintf(&b, "\nThe repository %s empty, so a local branch can be pushed to it.", is)
+	} else {
+		fmt.Fprintf(&b, "\nThe repository %s a first commit, so a local branch with other history will not push onto it.", has)
+	}
+	return b.String()
+}

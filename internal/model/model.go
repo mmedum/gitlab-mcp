@@ -2175,3 +2175,19 @@ type TagWrite struct {
 	Annotated bool   `json:"annotated"`
 	Protected bool   `json:"protected"`
 }
+
+// ProjectCreate is create_project's result.
+type ProjectCreate struct {
+	Outcome string `json:"outcome" jsonschema:"created or dry_run"`
+	Write
+	Group             string `json:"group" jsonschema:"The full path of the group the project is in"`
+	GroupVisibility   string `json:"group_visibility" jsonschema:"The group's visibility, the widest the project can have"`
+	ID                int64  `json:"id" jsonschema:"The project's id; 0 on a dry run"`
+	PathWithNamespace string `json:"path_with_namespace"`
+	WebURL            string `json:"web_url" jsonschema:"Empty on a dry run"`
+	SSHURLToRepo      string `json:"ssh_url_to_repo" jsonschema:"The remote to push to over SSH; empty on a dry run"`
+	HTTPURLToRepo     string `json:"http_url_to_repo" jsonschema:"The remote to push to over HTTPS; empty on a dry run"`
+	Visibility        string `json:"visibility" jsonschema:"private or internal"`
+	DefaultBranch     string `json:"default_branch" jsonschema:"The default branch's name; empty when GitLab reported none"`
+	EmptyRepo         bool   `json:"empty_repo" jsonschema:"True when the repository has no commit, so a local branch can be pushed to it"`
+}

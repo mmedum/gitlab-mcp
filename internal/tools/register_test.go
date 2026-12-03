@@ -110,10 +110,13 @@ func TestFullSurfaceRegistersEverything(t *testing.T) {
 	if len(full) != len(fakes()) {
 		t.Fatalf("FullSurface registers %v, want all %d", full, len(fakes()))
 	}
-	for mask := range 1 << 4 {
+	for mask := range 1 << 5 {
 		cfg := config.Config{ReadOnly: mask&1 != 0, EnableShip: mask&2 != 0, EnableDestructive: mask&4 != 0}
 		if mask&8 != 0 {
 			cfg.Toolsets = config.Toolsets
+		}
+		if mask&16 != 0 {
+			cfg.WriteNamespaces = []string{"elsewhere"}
 		}
 		for _, n := range names(surface(fakes(), cfg, nil)) {
 			if !slices.Contains(full, n) {

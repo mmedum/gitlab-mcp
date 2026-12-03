@@ -101,9 +101,16 @@ var plainInputs = map[string]string{
 	"color":                        "a color, #RRGGBB or a CSS name, which GitLab validates as one",
 	"create_label.name":            "a label's name: Labels::CreateService runs no quick action (app/services/labels/create_service.rb at v19.4.1-ee)",
 	"update_protected_branch.name": "addresses the rule in the request path; never sent as text",
-	"update_label.name":            "a label's new name: Labels::UpdateService runs no quick action (app/services/labels/update_service.rb at v19.4.1-ee)",
-	"create_label.description":     "a label's description: Labels::CreateService runs no quick action (app/services/labels/create_service.rb at v19.4.1-ee)",
-	"update_label.description":     "a label's description: Labels::UpdateService runs no quick action (app/services/labels/update_service.rb at v19.4.1-ee)",
+	"create_project.namespace":     "a group path or id, resolved to the group's id and sent as namespace_id",
+	"create_project.name":          "a project's name: Projects::CreateService runs no quick action (app/services/projects/create_service.rb at v19.5.6-ee)",
+	"create_project.path":          "a project's path segment, which GitLab stores as a path, not Markdown",
+	"create_project.description": "a project's description: Projects::CreateService runs no quick action " +
+		"(app/services/projects/create_service.rb at v19.5.6-ee)",
+	"create_project.visibility":     "a closed value, private or internal, which GitLab does not parse as Markdown",
+	"create_project.default_branch": "a Git branch name, which GitLab takes as a ref, not Markdown",
+	"update_label.name":             "a label's new name: Labels::UpdateService runs no quick action (app/services/labels/update_service.rb at v19.4.1-ee)",
+	"create_label.description":      "a label's description: Labels::CreateService runs no quick action (app/services/labels/create_service.rb at v19.4.1-ee)",
+	"update_label.description":      "a label's description: Labels::UpdateService runs no quick action (app/services/labels/update_service.rb at v19.4.1-ee)",
 	"create_milestone.description": "a milestone's description: Milestones::CreateService runs no quick action " +
 		"(app/services/milestones/create_service.rb at v19.4.1-ee)",
 	"update_milestone.description": "a milestone's description: Milestones::UpdateService runs no quick action " +

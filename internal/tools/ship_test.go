@@ -3,6 +3,7 @@ package tools
 import (
 	"fmt"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -1468,4 +1469,98 @@ func TestUpdateProtectedBranch(t *testing.T) {
 	// The rule still covers its branches, so the commit guard still holds.
 	h.fails("create_commit", map[string]any{"project": alpha, "branch": "release/1.0", "message": "x",
 		"actions": []any{map[string]any{"action": "create", "file_path": "x.txt", "content": "x"}}}, "blocked")
+}
+
+func TestCreateProject(t *testing.T) {
+	if _, on := listed(t, newHarness(t, harnessOptions{cfg: ship}))["create_project"]; on {
+		t.Fatal("create_project registered with no GITLAB_MCP_WRITE_NAMESPACES")
+	}
+	cfg := ship
+	cfg.WriteNamespaces = []string{gitlabtest.GroupSub}
+	h := newHarness(t, harnessOptions{cfg: cfg})
+	if !h.gl.SetGroupLevel(gitlabtest.GroupSub, "alice", 30) {
+		t.Fatal("no sub group")
+	}
+	in := func(extra map[string]any) map[string]any {
+		out := map[string]any{"namespace": gitlabtest.GroupSub, "name": "Tool", "path": "tool", "visibility": "internal"}
+		maps.Copy(out, extra)
+		return out
+	}
+	h.fails("create_project", in(map[string]any{"visibility": "public"}), "invalid")
+	h.fails("create_project", in(map[string]any{"path": "a/b"}), "invalid")
+	h.fails("create_project", in(map[string]any{"name": " "}), "invalid")
+	h.fails("create_project", in(map[string]any{"namespace": gitlabtest.GroupTop}), "blocked")
+
+	before := writesSent(h)
+	_, dry := h.ok("create_project", in(map[string]any{"dry_run": true}))
+	if get(dry, "outcome") != "dry_run" || writesSent(h) != before || get(dry, "path_with_namespace") != "example-group/sub/tool" ||
+		strings.Join(strs(get(dry, "would_send", "fields")), ",") != "name,path,namespace_id,visibility,initialize_with_readme" {
+		t.Errorf("dry run = %v", dry)
+	}
+
+	text, made := h.ok("create_project", in(map[string]any{"default_branch": "trunk"}))
+	if get(made, "outcome") != "created" || get(made, "path_with_namespace") != "example-group/sub/tool" ||
+		get(made, "visibility") != "internal" || get(made, "empty_repo") != true || get(made, "default_branch") != "trunk" ||
+		get(made, "ssh_url_to_repo") != "git@gitlab.example.com:example-group/sub/tool.git" ||
+		!strings.Contains(text, "The repository is empty") {
+		t.Fatalf("create = %v\n%s", made, text)
+	}
+	if _, read := h.ok("get_project", map[string]any{"project": "example-group/sub/tool"}); get(read, "project", "id") != get(made, "id") {
+		t.Errorf("get_project = %v", read)
+	}
+	if text := h.fails("create_project", in(nil), "invalid"); !strings.Contains(text, "taken") {
+		t.Errorf("a taken path: %s", text)
+	}
+	h.fails("create_project", in(map[string]any{"namespace": gitlabtest.GroupTop, "path": "sub"}), "blocked")
+	for _, bad := range []string{"..", ".x", "x-", "a%2Fb", "a?b"} {
+		h.fails("create_project", in(map[string]any{"path": bad}), "invalid")
+	}
+
+	_, readme := h.ok("create_project", in(map[string]any{"path": "tool2", "initialize_with_readme": true, "visibility": "private"}))
+	if get(readme, "empty_repo") != false || get(readme, "visibility") != "private" {
+		t.Errorf("with a README = %v", readme)
+	}
+	// A private group takes no internal project.
+	h.gl.SetGroupPrivate(gitlabtest.GroupSub)
+	h.fails("create_project", in(map[string]any{"path": "tool3"}), "blocked")
+}
+
+// A lost create is settled by reading the project at the path it would
+// have, and never sent again.
+func TestALostProjectCreateIsSettledByReading(t *testing.T) {
+	cfg := ship
+	cfg.WriteNamespaces = []string{gitlabtest.GroupSub}
+	h := newHarness(t, harnessOptions{cfg: cfg})
+	h.gl.SetGroupLevel(gitlabtest.GroupSub, "alice", 30)
+	in := map[string]any{"namespace": gitlabtest.GroupSub, "name": "Lost", "path": "lost"}
+	h.gl.Inject(gitlabtest.Fault{Method: http.MethodPost, Path: "/projects", AfterApply: true, Status: http.StatusBadGateway,
+		Body: `{"message":"502 Bad Gateway"}`})
+	if text := h.fails("create_project", in, "ambiguous_outcome"); !strings.Contains(text, "a read shows it was created: project example-group/sub/lost") {
+		t.Errorf("found: %s", text)
+	}
+	h.gl.Inject(gitlabtest.Fault{Method: http.MethodPost, Path: "/projects", Status: http.StatusBadGateway, Body: `{"message":"502 Bad Gateway"}`})
+	in["path"] = "never"
+	if text := h.fails("create_project", in, "ambiguous_outcome"); !strings.Contains(text, "a read shows it was not created") {
+		t.Errorf("not found: %s", text)
+	}
+	creates := 0
+	for _, r := range h.gl.Requests() {
+		if r.Method == http.MethodPost && r.EscapedPath == "/api/v4/projects" {
+			creates++
+		}
+	}
+	if creates != 2 {
+		t.Errorf("%d creates were sent for two calls", creates)
+	}
+}
+
+// A project path a subgroup already uses is taken.
+func TestCreateProjectAtASubgroupsPath(t *testing.T) {
+	cfg := ship
+	cfg.WriteNamespaces = []string{gitlabtest.GroupTop}
+	h := newHarness(t, harnessOptions{cfg: cfg})
+	h.gl.SetGroupLevel(gitlabtest.GroupTop, "alice", 30)
+	if text := h.fails("create_project", map[string]any{"namespace": gitlabtest.GroupTop, "name": "Sub", "path": "sub"}, "invalid"); !strings.Contains(text, "taken") {
+		t.Errorf("a subgroup's path: %s", text)
+	}
 }

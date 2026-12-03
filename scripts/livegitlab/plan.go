@@ -762,6 +762,15 @@ func shipDestructiveAndToolsets(s scratch) []step {
 		// push and merge at maintainers, changes levels and stays protected.
 		{name: "the run's wildcard rule is read for its version", tool: "list_protected_branches", args: map[string]any{"project": p, "max": 100},
 			save: map[string]string{"rule_version": "rules.name=" + guardRule(s) + ".version"}},
+		{name: "a public project is refused", tool: "create_project", args: madeProjectArgs(s, map[string]any{"visibility": "public"}), expectError: true, errorClass: "invalid",
+			errorHas: "visibility must be one of"},
+		{name: "a project wider than its private group is refused", tool: "create_project", args: madeProjectArgs(s, map[string]any{"visibility": "internal"}), expectError: true, errorClass: "blocked",
+			errorHas: "the group is private"},
+		{name: "a project with a README is previewed", tool: "create_project", args: madeProjectArgs(s,
+			map[string]any{"initialize_with_readme": true, "dry_run": true})},
+		{name: "an empty project is created in the run's subgroup", tool: "create_project", args: madeProjectArgs(s, map[string]any{"visibility": "private",
+			"default_branch": "trunk", "description": "A project the live run made in its subgroup."})},
+		{name: "a project at a taken path is refused", tool: "create_project", args: madeProjectArgs(s, nil), expectError: true, errorClass: "invalid", errorHas: "taken"},
 		{name: "a protected-branch level other than 0 or 40 is refused", tool: "update_protected_branch", args: map[string]any{"project": p,
 			"name": guardRule(s), "version": "{{rule_version}}", "push_access_level": 30}, expectError: true},
 		{name: "a protected-branch change with a stale version is refused", tool: "update_protected_branch", args: map[string]any{"project": p,
@@ -1178,6 +1187,18 @@ func linksMovesAndTags(s scratch) []step {
 func guardRule(s scratch) string   { return "guard-" + s.Name[len(s.Name)-6:] + "/*" }
 func guardBranch(s scratch) string { return "guard-" + s.Name[len(s.Name)-6:] + "/one" }
 
+// madeProject names the project create_project makes in the run's
+// subgroup, which the subgroup's deletion takes with it.
+func madeProject(s scratch) string { return "made-" + s.Name[len(s.Name)-6:] }
+
+// madeProjectArgs is create_project's arguments for madeProject, with
+// extra added.
+func madeProjectArgs(s scratch, extra map[string]any) map[string]any {
+	out := map[string]any{"namespace": s.GroupPath, "name": madeProject(s), "path": madeProject(s)}
+	maps.Copy(out, extra)
+	return out
+}
+
 // levelsRule names the rule askRuleLevels makes, on a branch nobody
 // creates.
 func levelsRule(s scratch) string { return "levels-" + s.Name[len(s.Name)-6:] }
@@ -1305,6 +1326,12 @@ var rules = map[string]rule{
 			return fmt.Errorf("%s: only the files the run generated are uploaded", st.tool)
 		}
 		return inProject(st, s)
+	},
+	"create_project": func(st step, s scratch) error {
+		if st.args["namespace"] != s.GroupPath || st.args["path"] != madeProject(s) {
+			return fmt.Errorf("%s: a project is made only in the run's subgroup, at the run's path", st.tool)
+		}
+		return nil
 	},
 	"move_issue": func(st step, s scratch) error {
 		if st.args["to_project"] != s.PathB {

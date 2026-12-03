@@ -889,8 +889,9 @@ func TestSurfaceCounts(t *testing.T) {
 		{"default", config.Config{}, 68},
 		{"read-only", config.Config{ReadOnly: true}, 41},
 		{"ship and destructive", config.Config{EnableShip: true, EnableDestructive: true}, 85},
+		{"ship with write namespaces", config.Config{EnableShip: true, WriteNamespaces: []string{"g"}}, 83},
 		{"every toolset, read-only", config.Config{ReadOnly: true, Toolsets: config.Toolsets}, 53},
-		{"full", FullSurface(config.Config{}), 111},
+		{"full", FullSurface(config.Config{}), 112},
 	}
 	for _, c := range cases {
 		if got := len(Surface(c.cfg, nil)); got != c.want {

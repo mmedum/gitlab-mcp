@@ -142,7 +142,7 @@ GET /personal_access_tokens/self/associations	written-off	1	the server signs in 
 POST /personal_access_tokens/self/rotate	written-off	1	rotates a personal access token; the server signs in by OAuth, never one (D-101)
 
 # Projects, groups, members and users: read for navigation, never administered
-POST /projects	written-off	1	creating a project: administration (D-11)
+POST /projects	gated	1	Client.CreateProject: create_project, Ship, registered only when GITLAB_MCP_WRITE_NAMESPACES is set; private or internal, in a listed group (D-107)
 PUT /projects/{id}	written-off	1	changing a project's settings: administration (D-11)
 DELETE /projects/{id}	written-off	1	deleting a project: written off, not gated behind a flag (D-96)
 POST /projects/{id}/archive	written-off	1	archiving a project: administration (D-11)

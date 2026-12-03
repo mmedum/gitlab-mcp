@@ -507,6 +507,7 @@ code.
 | D-104 | A write's 401 is settled by a read of the account | accepted | TestAWriteRefusedWithAWorkingTokenIsForbidden |
 | D-105 | Epics and iterations are read through REST, in the `planning` toolset | accepted | TestSearchEpics, TestGetEpic, TestListIterations, TestPremiumReadsOnFree |
 | D-106 | `update_protected_branch` sets a rule's push and merge levels to no one or maintainers, as Ship | accepted | TestUpdateProtectedBranch, TestUpdateProtectedBranchRefusesWhatItDoesNotChange |
+| D-107 | `create_project` makes an empty private or internal project in a listed group, as Ship | accepted | TestCreateProject, TestALostProjectCreateIsSettledByReading, TestSurfaceCounts |
 
 ### D-01 One stdio binary per person, signed in with their own OAuth application
 
@@ -804,6 +805,8 @@ deploy keys, webhooks, integrations and audit events.
 Cost: a task that needs any of these, such as adding a member or a
 webhook, is done by a person in GitLab's own interface. Epics and
 iterations are read, not written (D-105).
+D-107 supersedes this for one change: creating an empty project in a
+group the operator listed.
 
 ### D-12 A convention is verified against GitLab's source, a specification or a live probe before it is adopted
 
@@ -3235,4 +3238,35 @@ since the change reaches who may merge; delete and create.
 Cost: a person who needs another level, a new rule or a group's rule
 changes it in GitLab.
 
-Next ID: D-107
+### D-107 `create_project` makes an empty private or internal project in a listed group, as Ship
+
+`create_project` makes a project in a group, so that a repository that
+exists only on a person's machine can be pushed to it. It is Ship in no
+toolset, and it registers only when `GITLAB_MCP_ENABLE_SHIP` is on and
+`GITLAB_MCP_WRITE_NAMESPACES` is set. The group must be inside that
+setting (D-38), so the operator has named every place a project can
+appear.
+
+A project is private or internal. Public is refused `[invalid]`,
+because it makes whatever is pushed there readable by anyone. A
+visibility wider than the group's is refused `[blocked]` before
+anything is sent, because GitLab lowers it to the group's without an
+error. The project is empty unless `initialize_with_readme` is set,
+since a first commit on the remote would conflict with the local
+history. The result gives the id, the path, the web URL and both clone
+URLs.
+
+A new project reaches nothing that exists: no other project, member or
+setting changes. That answers D-11's reason for leaving project
+creation out. Making a place other people can see is still the effect
+Ship gates (D-22), and the registration rule keeps it to the groups the
+operator listed. The create is sent once, and a lost answer is settled
+by reading the project at the path it would have (D-34).
+
+Rejected: public projects; registration without a namespace list;
+Write, since a project is a place other people can see; project
+settings, templates, imports and forks.
+Cost: a person who needs a public project, or one outside the listed
+groups, creates it in GitLab.
+
+Next ID: D-108

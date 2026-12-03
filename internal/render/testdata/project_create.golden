@@ -1,0 +1,8 @@
+Created the project.
+Project: example-group/sub/tool (project id 2010), internal: every signed-in user of the instance can see what is written there.
+Group: example-group/sub, internal.
+https://gitlab.example.com/example-group/sub/tool
+Clone over SSH: git@gitlab.example.com:example-group/sub/tool.git
+Clone over HTTPS: https://gitlab.example.com/example-group/sub/tool.git
+Default branch: main.
+The repository is empty, so a local branch can be pushed to it.
