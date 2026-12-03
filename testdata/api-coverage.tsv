@@ -224,7 +224,7 @@ GET /users/{id}/events	deferred	1	a navigation read no tool needs yet; search_pr
 POST /users	written-off	1	creating a user: instance administration (D-11)
 * /user/*	written-off	32	the account's keys, emails, applications, tokens, status and preferences: account administration and credentials (D-11)
 * /user_counts*	deferred	1	badge counts for the web header; list_todos and the searches answer the same questions
-* /namespaces/*	written-off	12	namespace subscriptions, compute minutes and storage exclusions: billing and administration (D-11)
+* /namespaces/*	written-off	5	a namespace's settings, its subscription and storage exclusions: billing and administration (D-11)
 PUT /namespaces/{id}	written-off	1	changing a namespace: administration (D-11)
 * /avatar*	deferred	1	an avatar URL for an address; no tool shows avatars
 * /projects/{id}/avatar*	written-off	1	a project's avatar: presentation settings, administration (D-11)
@@ -534,13 +534,13 @@ GET /projects/{id}/iterations	gated	1	Client.ListIterations: list_iterations in 
 * /dependency_list_exports*	deferred	2	Premium/Ultimate dependency list export, not covered yet
 * /projects/{id}/dependency_list_exports*	deferred	1	Premium/Ultimate dependency list export, not covered yet
 * /groups/{id}/dependency_list_exports*	deferred	1	Premium/Ultimate dependency list export, not covered yet
-* /projects/{id}/attestations*	deferred	2	Premium/Ultimate build attestation, not covered yet
+* /projects/{id}/attestations*	deferred	3	Premium/Ultimate build attestation, not covered yet
 * /analytics/*	deferred	4	Premium/Ultimate analytics, not covered yet
 * /projects/{id}/analytics*	deferred	1	Premium/Ultimate analytics, not covered yet
 * /projects/{id}/managed_licenses*	deferred	5	Premium/Ultimate license policy, not covered yet
 
 # Registries and packages: deferred
-* /projects/{id}/packages*	deferred	138	package registry contents; no tool reads them yet
+* /projects/{id}/packages*	deferred	137	package registry contents; no tool reads them yet
 * /projects/{project_id}/packages*	deferred	3	package registry contents; no tool reads them yet
 * /groups/{id}/packages*	deferred	1	package registry contents; no tool reads them yet
 * /groups/{id}/-/packages*	deferred	27	package registry contents; no tool reads them yet
@@ -589,9 +589,10 @@ GET /projects/{id}/iterations	gated	1	Client.ListIterations: list_iterations in 
 * /projects/{id}/integrations*	written-off	55	a project's integrations: administration (D-11)
 * /groups/{id}/integrations*	written-off	54	a group's integrations: administration (D-11)
 * /projects/{id}/services*	written-off	55	a project's integrations under their old name: administration (D-11)
-* /admin*	written-off	49	instance administration (D-11)
+* /admin*	written-off	52	instance administration (D-11)
 * /application/*	written-off	7	instance settings, appearance, limits and statistics: administration (D-11)
 * /applications*	written-off	4	instance OAuth applications: administration (D-11)
+* /groups/{id}/applications*	written-off	5	a group's OAuth applications: administration and credentials (D-11)
 * /license*	written-off	7	the instance license: administration (D-11)
 * /broadcast_messages*	written-off	5	instance broadcast messages: administration (D-11)
 * /geo*	written-off	26	Geo replication: instance administration (D-11)
@@ -626,23 +627,21 @@ POST /projects/{id}/github/webhooks	written-off	1	GitHub delivers it, signed, fo
 * /member_roles*	written-off	3	custom member roles: administration (D-11)
 * /groups/{id}/member_roles*	written-off	3	a group's custom member roles: administration (D-11)
 * /elasticsearch_indexed_namespaces*	written-off	2	search indexing rollout: instance administration (D-11)
-* /organizations*	written-off	2	organizations: instance administration (D-11)
+* /organizations*	written-off	8	organizations: instance administration (D-11)
 * /groups/{id}/placeholder_reassignments*	written-off	3	reassigning imported contributions: administration (D-11)
 * /projects/{id}/uploads*	written-off	6	listing, reading by id and deleting uploads need the Maintainer role, and Workhorse's authorize step is internal: administration (D-11). upload_file uses the create
 * /groups/{id}/uploads*	written-off	7	a group's uploads: administration (D-11)
 * /topics*	written-off	6	instance project topics: administration (D-11)
 * /project_aliases*	written-off	4	project aliases: instance administration (D-11)
 * /rollouts/*	written-off	1	instance rollouts: administration (D-11)
-* /swagger_doc*	written-off	2	GitLab's own API description, not an operation on a project
-* /internal/*	written-off	11	GitLab's internal API, not public: administration (D-11)
 
 # GitLab's own AI and editor features: written off
-* /ai/*	written-off	27	GitLab Duo's AI features: another product's surface, not project work
+* /ai/*	written-off	32	GitLab Duo's AI features: another product's surface, not project work
 * /code_suggestions/*	written-off	4	GitLab Duo code suggestions: another product's surface, not project work
 * /chat/*	written-off	1	GitLab Duo Chat: another product's surface, not project work
 * /duo_code_review/*	written-off	1	GitLab Duo code review: another product's surface, not project work
 * /vscode/*	written-off	10	the VS Code extension's settings sync: another product's surface, not project work
-* /orbit*	written-off	10	GitLab Orbit, the knowledge graph Premium serves to agents through its own MCP endpoint: another product's surface
+* /orbit*	written-off	6	GitLab Orbit, the knowledge graph Premium serves to agents through its own MCP endpoint: another product's surface
 * /projects/{id}/ai_agent*	written-off	5	GitLab Duo agent sessions: another product's surface, not project work
 * /mcp*	written-off	2	GitLab's own MCP server: another product's surface, not project work
 * /glql*	written-off	2	GitLab Query Language: another product's surface, not project work
