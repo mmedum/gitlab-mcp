@@ -3,6 +3,7 @@ package localimage
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
 	"image/gif"
 	"image/jpeg"
@@ -15,7 +16,7 @@ import (
 	"testing"
 )
 
-// The images are generated here, never copied from anywhere.
+// The images and videos are generated here, never copied from anywhere.
 
 func encoded(t *testing.T, enc func(*bytes.Buffer, image.Image) error) []byte {
 	t.Helper()
@@ -42,6 +43,31 @@ func gifBytes(t *testing.T) []byte {
 // has no WebP encoder. RIFF, the size of what follows, WEBP, then one
 // VP8L chunk.
 var webpBytes = []byte("RIFF\x1a\x00\x00\x00WEBPVP8L\x0d\x00\x00\x00\x2f\x00\x00\x00\x10\x07\x10\x11\x11\x88\x88\xfe\x07\x00")
+
+// mp4Bytes is the start of an MP4: an ftyp box whose major brand is
+// isom and whose compatible brands are isom and mp41, then an empty mdat
+// box. Brands are what tells an MP4 from another ISO media file.
+var mp4Bytes = []byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp41\x00\x00\x00\x08mdat")
+
+// quickTimeBytes is the start of a QuickTime movie: an ftyp box at offset
+// 4, as in an MP4, whose only brand is "qt  ".
+var quickTimeBytes = []byte("\x00\x00\x00\x14ftypqt  \x00\x00\x02\x00qt  \x00\x00\x00\x08mdat")
+
+// ebml is the start of an EBML file of a DocType: the EBML header, its
+// size and its elements, then a Segment of unknown size.
+func ebml(docType string) []byte {
+	el := func(id string, data []byte) []byte { return append(append([]byte(id), byte(0x80|len(data))), data...) }
+	var body []byte
+	for _, e := range [][]byte{
+		el("\x42\x86", []byte{1}), el("\x42\xf7", []byte{1}), el("\x42\xf2", []byte{4}), el("\x42\xf3", []byte{8}),
+		el("\x42\x82", []byte(docType)), el("\x42\x87", []byte{4}), el("\x42\x85", []byte{2}),
+	} {
+		body = append(body, e...)
+	}
+	out := append([]byte("\x1a\x45\xdf\xa3"), byte(0x80|len(body)))
+	out = append(out, body...)
+	return append(out, "\x18\x53\x80\x67\x01\xff\xff\xff\xff\xff\xff\xff"...)
+}
 
 func write(t *testing.T, path string, data []byte) string {
 	t.Helper()
@@ -89,6 +115,10 @@ func TestReadsAnImageAndNamesItByItsType(t *testing.T) {
 		{".png", "image.png", "image/png", pngBytes(t)},
 		{"..hidden.gif", "hidden.gif", "image/gif", gifBytes(t)},
 		{strings.Repeat("a", 120) + ".png", strings.Repeat("a", 100) + ".png", "image/png", pngBytes(t)},
+		{"recording.mov", "recording.mp4", "video/mp4", mp4Bytes},
+		{"clip.WEBM", "clip.webm", "video/webm", ebml("webm")},
+		{"capture", "capture.webm", "video/webm", ebml("webm\x00\x00")},
+		{".mp4", "video.mp4", "video/mp4", mp4Bytes},
 	}
 	for _, c := range cases {
 		path := write(t, filepath.Join(dir, c.file), c.data)
@@ -104,31 +134,45 @@ func TestReadsAnImageAndNamesItByItsType(t *testing.T) {
 	}
 }
 
-// MaxBytes is read whole, and a byte more is refused, by the size the
-// file has when it is opened: a file of zeros a byte too large is
-// refused as too large, not as no image, which reading it would find.
+// padded writes head followed by zeros to size bytes, without holding
+// them in memory.
+func padded(t *testing.T, path string, head []byte, size int64) string {
+	t.Helper()
+	write(t, path, head)
+	if err := os.Truncate(path, size); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// MaxImageBytes of an image and MaxVideoBytes of a video are read
+// whole, and a byte more is refused, by the size the file has when it is
+// opened: a file of zeros a byte over the larger cap is refused as too
+// large, not as no image, which reading it would find.
 func TestTheSizeCap(t *testing.T) {
 	dir := t.TempDir()
-	head := pngBytes(t)
-	atCap := write(t, filepath.Join(dir, "cap.png"), append(head, make([]byte, MaxBytes-len(head))...))
-	img, err := Read(atCap, []string{dir})
-	if err != nil || len(img.Data) != MaxBytes {
-		t.Errorf("an image of exactly %d bytes: %d bytes, %v", MaxBytes, len(img.Data), err)
+	cases := []struct {
+		name string
+		head []byte
+		size int64
+		want Kind
+	}{
+		{"an image at its cap", pngBytes(t), MaxImageBytes, 0},
+		{"an image a byte over", pngBytes(t), MaxImageBytes + 1, TooLarge},
+		{"an MP4 over the image cap", mp4Bytes, MaxImageBytes + 1, 0},
+		{"an MP4 at its cap", mp4Bytes, MaxVideoBytes, 0},
+		{"an MP4 a byte over", mp4Bytes, MaxVideoBytes + 1, TooLarge},
+		{"a WebM a byte over", ebml("webm"), MaxVideoBytes + 1, TooLarge},
+		{"zeros a byte over", nil, MaxVideoBytes + 1, TooLarge},
 	}
-	over := write(t, filepath.Join(dir, "over.png"), append(head, make([]byte, MaxBytes+1-len(head))...))
-	if _, err := Read(over, []string{dir}); kindOf(err) != TooLarge {
-		t.Errorf("an image a byte over: %v", err)
-	}
-	zeros := filepath.Join(dir, "zeros.png")
-	f, err := os.Create(zeros)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Truncate(MaxBytes + 1); err != nil || f.Close() != nil {
-		t.Fatal(err)
-	}
-	if _, err := Read(zeros, []string{dir}); kindOf(err) != TooLarge {
-		t.Errorf("zeros a byte over: %v", err)
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			path := padded(t, filepath.Join(dir, fmt.Sprintf("file%d", i)), c.head, c.size)
+			img, err := Read(path, []string{dir})
+			if got := kindOf(err); got != c.want || c.want == 0 && (err != nil || int64(len(img.Data)) != c.size) {
+				t.Errorf("%d bytes read, %v; want kind %d", len(img.Data), err, c.want)
+			}
+		})
 	}
 }
 
@@ -211,6 +255,15 @@ func TestRefusals(t *testing.T) {
 				[]byte(`<?xml version="1.0" encoding="UTF-8"?><svg><script>alert(1)</script></svg>`))
 		}, []string{dir}, NotImage},
 		{"an empty file", func(t *testing.T) string { return write(t, filepath.Join(dir, "empty.png"), nil) }, []string{dir}, NotImage},
+		{"a QuickTime movie", func(t *testing.T) string {
+			return write(t, filepath.Join(dir, "screen.mov"), quickTimeBytes)
+		}, []string{dir}, NotImage},
+		{"a Matroska video", func(t *testing.T) string {
+			return write(t, filepath.Join(dir, "clip.mkv"), ebml("matroska"))
+		}, []string{dir}, NotImage},
+		{"EBML cut short", func(t *testing.T) string {
+			return write(t, filepath.Join(dir, "cut.webm"), ebml("webm")[:20])
+		}, []string{dir}, NotImage},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -288,5 +341,35 @@ func TestTheOpenFileIsTheOneChecked(t *testing.T) {
 	}
 	if err := unchanged(stat(a), stat(b)); kindOf(err) != Changed {
 		t.Errorf("another file: %v", err)
+	}
+}
+
+// The DocType is found among the EBML header's elements, wherever it
+// stands, and a header that cannot be read through is no WebM.
+func TestWebMIsToldByItsDocType(t *testing.T) {
+	magic := "\x1a\x45\xdf\xa3"
+	cases := []struct {
+		name string
+		head string
+		want bool
+	}{
+		{"webm", string(ebml("webm")), true},
+		{"webm padded with NUL", string(ebml("webm\x00")), true},
+		{"matroska", string(ebml("matroska")), false},
+		{"webm first, in a two-byte size", magic + "\x40\x07" + "\x42\x82\x84webm", true},
+		{"no DocType", magic + "\x84" + "\x42\x86\x81\x01", false},
+		{"a header of unknown size", magic + "\xff" + "\x42\x82\x84webm", false},
+		{"a DocType of unknown size", magic + "\x87" + "\x42\x82\xffwebm", false},
+		{"a DocType longer than the header", magic + "\x87" + "\x42\x82\x85webm", false},
+		{"an element size cut off", magic + "\x83" + "\x42\x82\x40", false},
+		{"an id of a zero byte", magic + "\x84" + "\x00\x82\x84webm", false},
+		{"nothing after the magic", magic, false},
+		{"a size cut off", magic + "\x40", false},
+		{"an id cut off", magic + "\x81\x42", false},
+	}
+	for _, c := range cases {
+		if got := webm([]byte(c.head)); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
 	}
 }
