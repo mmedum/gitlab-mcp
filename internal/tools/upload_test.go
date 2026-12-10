@@ -38,6 +38,24 @@ func pngFile(t *testing.T, dir, name string) (string, []byte) {
 	return path, b.Bytes()
 }
 
+// mp4Head is the start of a generated MP4: an ftyp box with the mp41
+// brand, then an empty mdat box.
+const mp4Head = "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp41\x00\x00\x00\x08mdat"
+
+// webmHead is the start of a generated WebM: an EBML header whose
+// DocType is webm, then a Segment of unknown size.
+const webmHead = "\x1a\x45\xdf\xa3\x87\x42\x82\x84webm\x18\x53\x80\x67\x01\xff\xff\xff\xff\xff\xff\xff"
+
+// mediaFile writes data at name in dir and returns its path.
+func mediaFile(t *testing.T, dir, name, data string) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 // uploadPosts counts the uploads sent.
 func uploadPosts(h *harness) int {
 	n := 0
@@ -250,5 +268,88 @@ func TestALostUploadIsNotSentAgain(t *testing.T) {
 				t.Errorf("%d request(s), %d upload(s) stored", uploadPosts(h), len(h.gl.Uploads(alpha)))
 			}
 		})
+	}
+}
+
+// An MP4 or a WebM goes under the extension its bytes show, which is what
+// makes GitLab's Markdown play it as a video, and the result speaks of a
+// video.
+func TestUploadFileSendsAVideo(t *testing.T) {
+	for _, c := range []struct{ file, data, name, typ string }{
+		{"screen recording.mov", mp4Head, "screen_recording.mp4", "video/mp4"},
+		{"review.webm", webmHead, "review.webm", "video/webm"},
+	} {
+		t.Run(c.typ, func(t *testing.T) {
+			h, dir := uploadHarness(t, config.Config{})
+			path := mediaFile(t, dir, c.file, c.data)
+			text, out := h.ok("upload_file", map[string]any{"project": alpha, "path": path})
+			stem := strings.TrimSuffix(c.name, filepath.Ext(c.name))
+			if get(out, "filename") != c.name || get(out, "content_type") != c.typ || get(out, "size") != float64(len(c.data)) ||
+				get(out, "markdown") != "!["+stem+"](/uploads/"+firstSecret+"/"+c.name+")" {
+				t.Errorf("result = %v", out)
+			}
+			ups := h.gl.Uploads(alpha)
+			if len(ups) != 1 || ups[0].Filename != c.name || ups[0].ContentType != c.typ ||
+				string(ups[0].Data) != c.data || uploadPosts(h) != 1 {
+				t.Errorf("GitLab received %d upload(s) in %d request(s)", len(ups), uploadPosts(h))
+			}
+			for _, line := range []string{
+				"Video: " + c.name + ", " + c.typ + ", ",
+				"Note: In this public project anyone with a video's link can open it, signed in or not.",
+				"The video's metadata, such as its recording time, location or device, goes as it is in the file",
+			} {
+				if !strings.Contains(text, line) {
+					t.Errorf("the text lacks %q:\n%s", line, text)
+				}
+			}
+
+			h, dir = uploadHarness(t, config.Config{})
+			path = mediaFile(t, dir, c.file, c.data)
+			if _, out := h.ok("upload_file", map[string]any{"project": alpha, "path": path, "dry_run": true}); get(out, "would_send",
+				"operation") != "upload the video to the project" || uploadPosts(h) != 0 {
+				t.Errorf("dry run: %v", out)
+			}
+		})
+	}
+}
+
+// A video GitLab would not play as .mp4 or .webm, and one over the cap,
+// are refused before anything is sent.
+func TestUploadFileRefusesOtherVideos(t *testing.T) {
+	h, dir := uploadHarness(t, config.Config{})
+	for _, c := range []struct{ name, file, data, has string }{
+		{"QuickTime", "screen.mov", "\x00\x00\x00\x14ftypqt  \x00\x00\x02\x00qt  ", "or an MP4 or WebM video"},
+		{"Matroska", "clip.mkv", "\x1a\x45\xdf\xa3\x8b\x42\x82\x88matroska", "or an MP4 or WebM video"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			text := h.fails("upload_file", map[string]any{"project": alpha, "path": mediaFile(t, dir, c.file, c.data)}, "invalid")
+			if !strings.Contains(text, c.has) {
+				t.Errorf("refusal: %s", text)
+			}
+		})
+	}
+	big := mediaFile(t, dir, "long.mp4", mp4Head)
+	if err := os.Truncate(big, 100<<20+1); err != nil {
+		t.Fatal(err)
+	}
+	text := h.fails("upload_file", map[string]any{"project": alpha, "path": big}, "invalid")
+	if !strings.Contains(text, "at most 10 MiB of an image and 100 MiB of a video") {
+		t.Errorf("refusal: %s", text)
+	}
+	if n := writesSent(h); n != 0 {
+		t.Errorf("a refused video still made %d write(s)", n)
+	}
+}
+
+// A lost video upload is not sent again either, and says so of a video.
+func TestALostVideoUploadIsNotSentAgain(t *testing.T) {
+	h, dir := uploadHarness(t, config.Config{})
+	h.gl.Inject(gitlabtest.Fault{Method: http.MethodPost, Path: "/projects/2001/uploads", Status: http.StatusBadGateway,
+		Body: `{"message":"502 Bad Gateway"}`})
+	path := mediaFile(t, dir, "clip.mp4", mp4Head)
+	text := h.fails("upload_file", map[string]any{"project": alpha, "path": path}, "ambiguous_outcome")
+	if !strings.Contains(text, "whether the video was uploaded") || !strings.Contains(text, "a repeat uploads the video a second time") ||
+		uploadPosts(h) != 1 {
+		t.Errorf("%d request(s): %s", uploadPosts(h), text)
 	}
 }

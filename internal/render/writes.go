@@ -420,11 +420,15 @@ func TodoWrite(w model.TodoWrite, _ Boundary) string {
 
 // UploadWrite renders upload_file. The Markdown is GitLab's, built from
 // a name the server made safe, and stands in a code span so a client
-// shows it rather than drawing the image.
+// shows it rather than drawing the image or playing the video.
 func UploadWrite(w model.UploadWrite, _ Boundary) string {
 	var b strings.Builder
 	writeHead(&b, fmt.Sprintf("Uploaded %s.", Ident(w.Filename)), w.Write)
-	fmt.Fprintf(&b, "\nImage: %s, %s, %d bytes.", Ident(w.Filename), w.ContentType, w.Size)
+	kind := "Image"
+	if strings.HasPrefix(w.ContentType, "video/") {
+		kind = "Video"
+	}
+	fmt.Fprintf(&b, "\n%s: %s, %s, %d bytes.", kind, Ident(w.Filename), w.ContentType, w.Size)
 	if w.DryRun {
 		return b.String()
 	}
