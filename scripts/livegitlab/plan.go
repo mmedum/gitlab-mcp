@@ -79,10 +79,10 @@ type scratch struct {
 	JobFailed int64
 	JobPassed int64
 	JobManual int64
-	// Images: a generated PNG and a text file in the directory the
+	// Images: a generated PNG, MP4, WebM and text file in the directory the
 	// server is started with in GITLAB_MCP_UPLOAD_DIRS, and a PNG in a
 	// directory it is not.
-	Image, NotImage, Outside string
+	Image, MP4, WebM, NotImage, Outside string
 }
 
 // step is one tool call and what it should do. A refusal that is
@@ -662,6 +662,9 @@ func writePath(s scratch) []step {
 		{name: "a text file upload is refused", tool: "upload_file", args: map[string]any{"project": p, "path": s.NotImage}, expectError: true},
 		{name: "an image outside the upload directories is refused", tool: "upload_file", args: map[string]any{"project": p, "path": s.Outside}, expectError: true},
 		{name: "an uploaded image is posted in a comment", tool: "add_comment", args: map[string]any{"project": p, "type": "issue", "iid": s.Issue, "body": "{{image_md}}"}},
+		{name: "a video uploads from an allowed directory", tool: "upload_file", args: map[string]any{"project": p, "path": s.MP4}, save: map[string]string{"video_md": "markdown"}},
+		{name: "a WebM video uploads from an allowed directory", tool: "upload_file", args: map[string]any{"project": p, "path": s.WebM}},
+		{name: "an uploaded video is posted in a comment", tool: "add_comment", args: map[string]any{"project": p, "type": "issue", "iid": s.Issue, "body": "{{video_md}}"}},
 
 		{name: "supplied CI content lints", tool: "lint_ci", args: map[string]any{"project": p, "content": "check:\n  script:\n    - echo live\n", "include_jobs": true}},
 		{name: "supplied CI content with an include is refused", tool: "lint_ci", args: map[string]any{"project": p, "content": "include:\n  - local: other.yml\n"}, expectError: true,
@@ -1324,7 +1327,7 @@ var rules = map[string]rule{
 		return nil
 	},
 	"upload_file": func(st step, s scratch) error {
-		if p := st.args["path"]; p != s.Image && p != s.NotImage && p != s.Outside {
+		if p := st.args["path"]; p != s.Image && p != s.MP4 && p != s.WebM && p != s.NotImage && p != s.Outside {
 			return fmt.Errorf("%s: only the files the run generated are uploaded", st.tool)
 		}
 		return inProject(st, s)

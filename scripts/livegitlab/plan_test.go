@@ -27,7 +27,7 @@ func sampleScratch() scratch {
 		SHA: strings.Repeat("a", 40), Issue: 1, Issue2: 2, MR: 1, MR2: 2, Note: 77, User: "alice", Label: "live-0a0b0c",
 		Label2: "live-0a0b0c-b", Milestone: "Live milestone gitlab-mcp-live-20260926-0a0b0c", Pipeline: 5001, JobFailed: 6001,
 		JobPassed: 6002, JobManual: 6003, Image: "/tmp/live-images/live-mock-up.png", NotImage: "/tmp/live-images/live-notes.txt",
-		Outside: "/tmp/live-outside/live-outside.png",
+		MP4: "/tmp/live-images/live-recording.mp4", WebM: "/tmp/live-images/live-recording.webm", Outside: "/tmp/live-outside/live-outside.png",
 	}
 }
 
