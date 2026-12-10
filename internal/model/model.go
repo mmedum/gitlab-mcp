@@ -1621,10 +1621,10 @@ type TodoWrite struct {
 type UploadWrite struct {
 	Outcome string `json:"outcome" jsonschema:"uploaded or dry_run"`
 	Write
-	Filename    string `json:"filename" jsonschema:"The name the image was sent under: the file's base name, made safe, with the extension of its type"`
-	ContentType string `json:"content_type" jsonschema:"image/png, image/jpeg, image/gif or image/webp, read from the file's bytes"`
-	Size        int    `json:"size" jsonschema:"The image's size in bytes"`
-	Markdown    string `json:"markdown" jsonschema:"GitLab's Markdown for the image, to put in a comment, a review comment or a description in the same project; empty in a dry run"`
+	Filename    string `json:"filename" jsonschema:"The name the file was sent under: its base name, made safe, with the extension of its type"`
+	ContentType string `json:"content_type" jsonschema:"image/png, image/jpeg, image/gif, image/webp, video/mp4 or video/webm, read from the file's bytes"`
+	Size        int    `json:"size" jsonschema:"The file's size in bytes"`
+	Markdown    string `json:"markdown" jsonschema:"GitLab's Markdown that shows the image or plays the video, to put in a comment, a review comment or a description in the same project; empty in a dry run"`
 	URL         string `json:"url" jsonschema:"The upload's path relative to the project, as the Markdown links it; empty in a dry run"`
 	FullPath    string `json:"full_path" jsonschema:"The upload's path on gitlab.com, /-/project/<id>/uploads/..., which links it from any project; empty in a dry run"`
 	Alt         string `json:"alt" jsonschema:"The Markdown's link text, as GitLab chose it"`
@@ -1632,7 +1632,7 @@ type UploadWrite struct {
 	// MediaRequiresSignIn is the project's "Require authentication to
 	// view media files", as GitLab reported it.
 	MediaRequiresSignIn *bool  `json:"media_requires_sign_in" jsonschema:"The project's setting Require authentication to view media files, as GitLab reported it; null when GitLab did not say"`
-	LinkOpensFor        string `json:"link_opens_for" jsonschema:"Who can open the image by its link: anyone_with_link, project_readers or unknown"`
+	LinkOpensFor        string `json:"link_opens_for" jsonschema:"Who can open the file by its link: anyone_with_link, project_readers or unknown"`
 }
 
 // ------------------------------------------------------------------ ship

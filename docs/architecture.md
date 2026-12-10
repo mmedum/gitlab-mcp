@@ -130,9 +130,9 @@ In priority order:
   test override, checks origins against it, reads the version and
   edition, and turns GitLab web URLs into tool arguments for
   `resolve_url` (D-02, D-63).
-- `internal/localimage` reads an image from an allowed directory
-  through `os.Root`, checks it is a regular file and sniffs its type,
-  with no network (D-44, D-45).
+- `internal/localimage` reads an image or a video from an allowed
+  directory through `os.Root`, checks it is a regular file and sniffs
+  its type, with no network (D-44, D-45, D-108).
 - `internal/model` is the server's view of what GitLab returns: the
   shapes each result carries as `structuredContent` under its output
   schema (D-77, D-78).
@@ -508,6 +508,7 @@ code.
 | D-105 | Epics and iterations are read through REST, in the `planning` toolset | accepted | TestSearchEpics, TestGetEpic, TestListIterations, TestPremiumReadsOnFree |
 | D-106 | `update_protected_branch` sets a rule's push and merge levels to no one or maintainers, as Ship | accepted | TestUpdateProtectedBranch, TestUpdateProtectedBranchRefusesWhatItDoesNotChange |
 | D-107 | `create_project` makes an empty private or internal project in a listed group, as Ship | accepted | TestCreateProject, TestALostProjectCreateIsSettledByReading, TestSurfaceCounts |
+| D-108 | `upload_file` also sends an MP4 or WebM video, at most 100 MiB, named for its bytes | accepted | TestReadsAnImageAndNamesItByItsType, TestTheSizeCap, TestRefusals, TestWebMIsToldByItsDocType, TestUploadFileSendsAVideo, TestUploadFileRefusesOtherVideos |
 
 ### D-01 One stdio binary per person, signed in with their own OAuth application
 
@@ -1260,7 +1261,7 @@ the client holds the line for every tool and every GraphQL mutation
 alike (D-09).
 
 A preview may read what it has to show. A dry run reads a merge
-request's state, the protected-branch rules, the image for an upload,
+request's state, the protected-branch rules, the file for an upload,
 or GitLab's own cherry-pick dry run. `lint_ci`'s POST of supplied
 content declares itself read-only on its call, so it runs under a dry
 run and states no outcome. The `outcomes` gate holds that no write
@@ -1684,6 +1685,8 @@ Rejected: SVG; a streamed body, which a retry would have to rebuild.
 Cost: bytes after a valid image header go too, though making such a
 file needs write access to this machine. Workhorse removes a JPEG's
 metadata, but a PNG's, GIF's or WebP's goes as it is in the file.
+D-108 supersedes this for one change: an MP4 or WebM video of at most
+100 MiB is sent too.
 
 ### D-46 `apply_suggestions` carries each suggestion's text as its witness
 
@@ -3271,4 +3274,46 @@ settings, templates, imports and forks.
 Cost: a person who needs a public project, or one outside the listed
 groups, creates it in GitLab.
 
-Next ID: D-108
+### D-108 `upload_file` also sends an MP4 or WebM video, at most 100 MiB, named for its bytes
+
+`upload_file` sends an MP4 or WebM video as well as the images D-45
+names, so a screen recording can go in a review comment, where it can
+be paused and rewound as an animated GIF cannot. Every other rule of
+D-44 and D-45 holds: the same directories and `os.Root`, the same
+checks on the file, one POST that is never repeated, and a name with
+the extension of the sniffed type.
+
+GitLab's Markdown plays an upload whose extension is in
+`SAFE_VIDEO_EXT` as a video, and the upload answers with `![alt](url)`
+for it as for an image
+([`video_link_filter.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/v19.4.1-ee/lib/banzai/filter/video_link_filter.rb),
+[`file_markdown_link_builder.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/v19.4.1-ee/lib/gitlab/file_markdown_link_builder.rb)).
+Workhorse serves an upload with the type `http.DetectContentType`
+gives its bytes, inline for `video/*` and as an attachment for anything
+it cannot name
+([`content_headers.go`](https://gitlab.com/gitlab-org/gitlab/-/blob/v19.4.1-ee/workhorse/internal/headers/content_headers.go)).
+So an MP4 must sniff as `video/mp4`: an `ftyp` box at offset 4 with an
+`mp4` brand. A WebM must carry the EBML magic, which Go calls
+`video/webm`, and the DocType `webm`, which tells it from Matroska.
+A QuickTime movie, a Matroska file and any other video are refused.
+The link reaches the same people as an image's, since GitLab decides
+that by the same extension list (D-44).
+
+A video may be at most 100 MiB, GitLab's attachment limit: Workhorse
+refuses an upload over the instance's `max_attachment_size`, which
+defaults to 100 megabytes of 2^20 bytes
+([`markdown_uploads.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/v19.4.1-ee/lib/api/markdown_uploads.rb),
+[`1_settings.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/v19.4.1-ee/config/initializers/1_settings.rb)).
+An image stays at 10 MiB. A refusal for size names both limits, so it
+says nothing of what the bytes are.
+
+Rejected: QuickTime (`.mov`), which Workhorse would serve as an
+attachment; Matroska, Ogg and audio; a video limit below GitLab's,
+since a recording of a minute can pass 10 MiB.
+Cost: the whole video is held in memory, at least twice while the
+request is built and sent, so a large upload takes a few hundred MiB
+until it is done. A
+video's metadata, such as its recording time and place, goes as it is
+in the file.
+
+Next ID: D-109

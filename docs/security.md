@@ -88,8 +88,9 @@ vulnerability.
   `TestALostCreateIsSettledByReading` holds it (D-34).
 - **A write that moved since its read is refused `[stale]`.**
   `TestMergeAfterAPushIsStale` holds it (D-36).
-- **`upload_file` reads only an image, only from the directories you
-  named**, after the project is checked (D-44, D-45).
+- **`upload_file` reads only an image or a video, only from the
+  directories you named**, after the project is checked (D-44, D-45,
+  D-108).
 - **What is committed for a suggestion is the text the call carried.**
   `TestApplySuggestionsHoldsTheText` holds it (D-46).
 - **`run_merge_request_pipeline` refuses a fork's merge request**,
@@ -148,8 +149,8 @@ course, and a report about it is not a vulnerability.
   watching, and use read-only mode, logged in again, where reading is
   enough.
 - **`upload_file`.** It has no flag of its own. A client that runs it
-  unasked lets a planted instruction upload an image from your upload
-  directories to a public project. Give it an `ask` rule, or set
+  unasked lets a planted instruction upload an image or a video from
+  your upload directories to a public project. Give it an `ask` rule, or set
   `GITLAB_MCP_WRITE_NAMESPACES`.
 - **Where the token lives.** Keep a keyring available, and keep
   `GITLAB_MCP_REFRESH_TOKEN` out of shared shells and logs.

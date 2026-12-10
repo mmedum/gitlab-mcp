@@ -50,8 +50,8 @@ var toolPhrases = []phrase{
 		"update_merge_request", "track_time"}, tail: "; an update or time tracking needs the updated_at of your latest read."},
 	{lead: "Comment and react with ", tools: []string{"add_comment", "update_comment", "resolve_discussion", "react"},
 		tail: "; an edit keeps the comment in its thread and needs the updated_at of your read."},
-	{lead: "", tools: []string{"upload_file"}, tail: " uploads an image from a directory " + config.EnvUploadDirs + " names and returns " +
-		"the Markdown that shows it in a comment or a description in the same project."},
+	{lead: "", tools: []string{"upload_file"}, tail: " uploads an image or a video from a directory " + config.EnvUploadDirs + " names and " +
+		"returns the Markdown that shows it in a comment or a description in the same project."},
 	{lead: "Relate issues with ", tools: []string{"link_issues", "unlink_issues"}, tail: "."},
 	{lead: "Make a merge request wait for another to merge with ", tools: []string{"link_merge_requests", "unlink_merge_requests"},
 		tail: "."},

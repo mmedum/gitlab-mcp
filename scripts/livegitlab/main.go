@@ -198,9 +198,18 @@ func run(ctx context.Context, o options, p *redact.Printer) error {
 	return nil
 }
 
-// writeImages generates what upload_file sends: a PNG and a text file in
-// a directory the server may read from, and a PNG in one beside it, which
-// it may not. Their parent is masked in the transcript, and removed when
+// liveMP4 is the start of an MP4 the run writes: an ftyp box with the
+// mp41 brand, then an empty mdat box. It holds no frames; the step checks
+// that GitLab takes it and answers with Markdown that embeds it.
+const liveMP4 = "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp41\x00\x00\x00\x08mdat"
+
+// liveWebM is the start of a WebM the run writes: an EBML header whose
+// DocType is webm, then a Segment of unknown size. It holds no frames.
+const liveWebM = "\x1a\x45\xdf\xa3\x87\x42\x82\x84webm\x18\x53\x80\x67\x01\xff\xff\xff\xff\xff\xff\xff"
+
+// writeImages generates what upload_file sends: a PNG, an MP4, a WebM and
+// a text file in a directory the server may read from, and a PNG in one beside
+// it, which it may not. Their parent is masked in the transcript, and removed when
 // the run ends or this fails.
 func writeImages(s *scratch, red *redact.Redactor) (allowed string, cleanup func(), err error) {
 	parent, err := os.MkdirTemp("", "gitlab-mcp-live-images-")
@@ -220,10 +229,12 @@ func writeImages(s *scratch, red *redact.Redactor) (allowed string, cleanup func
 		return "", nil, err
 	}
 	s.Image = filepath.Join(allowed, "live-mock-up.png")
+	s.MP4 = filepath.Join(allowed, "live-recording.mp4")
+	s.WebM = filepath.Join(allowed, "live-recording.webm")
 	s.NotImage = filepath.Join(allowed, "live-notes.txt")
 	s.Outside = filepath.Join(outside, "live-outside.png")
-	for path, data := range map[string][]byte{s.Image: img.Bytes(), s.NotImage: []byte("Plain text the live run wrote.\n"),
-		s.Outside: img.Bytes()} {
+	for path, data := range map[string][]byte{s.Image: img.Bytes(), s.MP4: []byte(liveMP4), s.WebM: []byte(liveWebM),
+		s.NotImage: []byte("Plain text the live run wrote.\n"), s.Outside: img.Bytes()} {
 		if err = os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return "", nil, err
 		}

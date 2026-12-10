@@ -26,7 +26,7 @@ itself, and every problem is reported together.
 | `GITLAB_MCP_ENABLE_DESTRUCTIVE` | `--enable-destructive` | `false` | Register deletions and `make_issue_public`. Each call also needs `confirm: true`. |
 | `GITLAB_MCP_TOOLSETS` | `--toolsets` | none | Comma-separated optional toolsets: `activity`, `deployments`, `planning`, `releases`, `snippets`, `wiki`, or `all`. |
 | `GITLAB_MCP_WRITE_NAMESPACES` | `--write-namespaces` | anywhere | Comma-separated group or project paths that every write call is confined to. A call aimed elsewhere is `[blocked]`. With `GITLAB_MCP_ENABLE_SHIP`, it also registers `create_project`. |
-| `GITLAB_MCP_UPLOAD_DIRS` | `--upload-dirs` | none | The absolute directories `upload_file` may read images from, separated as `PATH` is: `:` on Linux and macOS, `;` on Windows; a value that is one existing directory is taken whole. Unset, it reads none. See below. |
+| `GITLAB_MCP_UPLOAD_DIRS` | `--upload-dirs` | none | The absolute directories `upload_file` may read images and videos from, separated as `PATH` is: `:` on Linux and macOS, `;` on Windows; a value that is one existing directory is taken whole. Unset, it reads none. See below. |
 | `GITLAB_MCP_LOG_LEVEL` | `--log-level` | `info` | `debug`, `info`, `warn` or `error`. Logs go to stderr. |
 | `GITLAB_MCP_LOG_FORMAT` | `--log-format` | `text` | `text` or `json`. |
 | `GITLAB_MCP_HTTP_TIMEOUT` | `--http-timeout` | `60s` | How long a call to GitLab may go without progress: while its request is sent, waiting for the answer to start once it is, and between pieces of the answer. A large upload on a slow connection is not cut off while it keeps moving. A Go duration between `1s` and `10m`. |
@@ -72,7 +72,7 @@ flags decide what is registered rather than what is requested:
 | `GITLAB_MCP_ENABLE_DESTRUCTIVE=true` | adds Destructive | `api` |
 | `GITLAB_MCP_TOOLSETS` | adds the tools of each toolset named | no change |
 | `GITLAB_MCP_WRITE_NAMESPACES` | `create_project`, when Ship is on; confines every write | no change |
-| `GITLAB_MCP_UPLOAD_DIRS` | nothing; lets `upload_file` read images from more directories | no change |
+| `GITLAB_MCP_UPLOAD_DIRS` | nothing; lets `upload_file` read images and videos from more directories | no change |
 
 A tool that is not registered does not exist for the model: it cannot
 be called, persuaded or not. The server's instructions name the
@@ -99,7 +99,7 @@ asking is noticed rather than quietly widened.
 
 ## Where `upload_file` reads from
 
-`upload_file` reads an image from this machine only inside the
+`upload_file` reads an image or a video from this machine only inside the
 directories `GITLAB_MCP_UPLOAD_DIRS` names. Unset, it refuses every path
 and names the setting. It does not use your MCP client's roots, which
 the protocol deprecates in favor of server configuration such as this:
@@ -108,9 +108,9 @@ the protocol deprecates in favor of server configuration such as this:
 "env": { "GITLAB_MCP_UPLOAD_DIRS": "/home/you/Pictures/screenshots" }
 ```
 
-It reads only a PNG, JPEG, GIF or WebP of at most 10 MiB, judged from
-the bytes, and refuses a symbolic link and a path that leaves the
-directory. The path is compared with the directory as written, so spell
+It reads only a PNG, JPEG, GIF or WebP image of at most 10 MiB, or an
+MP4 or WebM video of at most 100 MiB, judged from the bytes, and
+refuses a symbolic link and a path that leaves the directory. The path is compared with the directory as written, so spell
 both the same way.
 
 ## Where things are stored

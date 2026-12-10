@@ -104,6 +104,7 @@ type Form struct {
 // encode is the body and its Content-Type header.
 func (f *Form) encode() ([]byte, string, error) {
 	var b bytes.Buffer
+	b.Grow(len(f.Data) + 1024)
 	w := multipart.NewWriter(&b)
 	h := textproto.MIMEHeader{}
 	h.Set("Content-Disposition", mime.FormatMediaType("form-data", map[string]string{"name": f.Field, "filename": f.Filename}))

@@ -123,7 +123,7 @@ var Vars = []Var{
 	{Name: EnvWriteNamespaces, Flag: "write-namespaces",
 		Doc: "comma-separated groups or projects that writes are confined to; unset means anywhere"},
 	{Name: EnvUploadDirs, Flag: "upload-dirs",
-		Doc: "absolute directories upload_file may read images from, separated as PATH is; unset means none"},
+		Doc: "absolute directories upload_file may read images and videos from, separated as PATH is; unset means none"},
 	{Name: EnvLogLevel, Flag: "log-level", Default: string(LogInfo),
 		Doc: "log level: debug, info, warn, error"},
 	{Name: EnvLogFormat, Flag: "log-format", Default: string(LogText),
@@ -227,7 +227,7 @@ type Config struct {
 	// confinement.
 	WriteNamespaces []string
 	// UploadDirs are the only directories upload_file may read an image
-	// from. Empty means none: the tool refuses every path.
+	// or a video from. Empty means none: the tool refuses every path.
 	UploadDirs  []string
 	LogLevel    LogLevel
 	LogFormat   LogFormat

@@ -15,6 +15,10 @@ lifted verbatim.
 
 ## [Unreleased]
 
+### Added
+
+- `upload_file` also uploads an MP4 or WebM video of at most 100 MiB, which GitLab plays in a comment or description.
+
 ## [4.5.0] - 2026-12-03
 
 ### Added
